@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Night Court — player movement math</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #121722;
+      --line: #243044;
+      --text: #e8eef8;
+      --muted: #94a3b8;
+      --body: #d5deea;
+      --accent: #f0a04b;
+      --note: #1a2130;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+    }
+    main { max-width: 860px; margin: 0 auto; padding: 36px 22px 72px; }
+    h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; }
+    h1 em { color: var(--accent); font-style: normal; }
+    h2 { margin: 34px 0 10px; font-size: 24px; border-top: 1px solid var(--line); padding-top: 22px; }
+    h3 { margin: 22px 0 8px; font-size: 18px; }
+    p, li { color: var(--body); }
+    a { color: var(--accent); }
+    .meta, .src { color: var(--muted); }
+    .src { font-size: 14px; }
+    code {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 0.9em;
+      background: var(--card);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    nav {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin: 18px 0 8px;
+    }
+    nav ol { margin: 0; padding-left: 20px; columns: 2; }
+    nav li { margin: 3px 0; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+    td, th {
+      text-align: left;
+      padding: 7px 8px 7px 0;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .eq {
+      display: block;
+      margin: 10px 0 14px;
+      padding: 10px 12px;
+      background: var(--card);
+      border-left: 3px solid var(--accent);
+      overflow-x: auto;
+    }
+    math { font-size: 1.08em; }
+    .note {
+      margin: 12px 0;
+      padding: 10px 14px;
+      border-left: 3px solid var(--accent);
+      background: var(--note);
+    }
+    ul.plain { padding-left: 20px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Night <em>Court</em></h1>
+  <p class="meta">Player-movement math. Court origin is centre. Distances are metres. Time is seconds. The live match steps at 60&nbsp;Hz.</p>
+  <p>Play: <a href="../">Night Court</a>. Controls: <a href="how-to-play.html">how to play</a>. Source of truth is the current simulation, mainly <code>src/sim/game.js</code>, <code>src/sim/ai.js</code>, <code>src/sim/court.js</code>, and <code>src/sim/ball.js</code>.</p>
+
+  <nav>
+    <ol>
+      <li><a href="#court">Court and roster</a></li>
+      <li><a href="#shared">Shared motion step</a></li>
+      <li><a href="#choose">Who chooses the target</a></li>
+      <li><a href="#human">Human-controlled player</a></li>
+      <li><a href="#onball">On-ball computer player</a></li>
+      <li><a href="#offball">Off-ball offense spots</a></li>
+      <li><a href="#defense">Defense by roster index</a></li>
+      <li><a href="#loose">Loose-ball chase</a></li>
+      <li><a href="#dead">Dead-ball placement</a></li>
+      <li><a href="#body">Collision, stamina, heading, jump</a></li>
+      <li><a href="#limits">Limits</a></li>
+      <li><a href="#diffs">Code notes</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="court">1. Court, clock, and the ten movers</h2>
+  <p class="src">Source: <code>src/sim/court.js</code>, <code>src/sim/game.js</code> (<code>Game</code> constructor, <code>makePlayer</code>, <code>attackDir</code>, <code>hoop</code>).</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>Δt</mi><mo>=</mo><mfrac><mn>1</mn><mn>60</mn></mfrac>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>L</mi><mo>=</mo><mn>94</mn><mo>×</mo><mn>0.3048</mn><mo>=</mo><mn>28.6512</mn>
+        <mo>,</mo>
+        <mi>W</mi><mo>=</mo><mn>50</mn><mo>×</mo><mn>0.3048</mn><mo>=</mo><mn>15.24</mn>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>H</mi><mi>L</mi></msub><mo>=</mo><mi>L</mi><mo>/</mo><mn>2</mn><mo>=</mo><mn>14.3256</mn>
+        <mo>,</mo>
+        <msub><mi>H</mi><mi>W</mi></msub><mo>=</mo><mi>W</mi><mo>/</mo><mn>2</mn><mo>=</mo><mn>7.62</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>Team <math><mi>t</mi></math> attacks direction <math><msub><mi>d</mi><mi>t</mi></msub><mo>∈</mo><mo>{</mo><mo>+</mo><mn>1</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo>}</mo></math>. At tip-off, Home (<math><mi>t</mi><mo>=</mo><mn>0</mn></math>) has <math><msub><mi>d</mi><mn>0</mn></msub><mo>=</mo><mo>+</mo><mn>1</mn></math> and Away has <math><msub><mi>d</mi><mn>1</mn></msub><mo>=</mo><mo>−</mo><mn>1</mn></math>. The signs swap at the start of quarter 3.</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>x</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo>
+        <mo>=</mo>
+        <msub><mi>d</mi><mi>t</mi></msub>
+        <mo>(</mo><msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>5.25</mn><mo>×</mo><mn>0.3048</mn><mo>)</mo>
+        <mo>,</mo>
+        <msub><mi>z</mi><mi>h</mi></msub><mo>=</mo><mn>0</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>The right hoop sits at <math><mi>x</mi><mo>=</mo><mn>12.7254</mn></math>. Each side has five on-court players, roster index <math><mi>i</mi><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>,</mo><mn>3</mn><mo>,</mo><mn>4</mn><mo>}</mo></math> = PG, SG, SF, PF, C. The two bench players on each side stay out of <code>game.all</code> until a substitution copies the outgoing player’s <math><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math> onto the incoming player. Only those ten on-court bodies move.</p>
+  <p>Each mover stores position <math><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math>, velocity <math><mo>(</mo><msub><mi>v</mi><mi>x</mi></msub><mo>,</mo><msub><mi>v</mi><mi>z</mi></msub><mo>)</mo></math>, heading <math><mi>h</mi></math>, jump height <math><mi>y</mi></math>, stamina <math><msub><mi>sta</mi><mi>p</mi></msub></math>, target <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo></math>, and preferred speed <math><msub><mi>s</mi><mi>p</mi></msub></math>.</p>
+
+  <h2 id="shared">2. Shared motion step</h2>
+  <p class="src">Source: <code>Game.vmax</code> and <code>Game.movePlayers</code> in <code>src/sim/game.js</code>. Called from <code>Game.step</code> only while <code>state === 'play'</code>, after <code>AI.think</code>.</p>
+  <p>Every on-court player uses the same speed cap. <math><msub><mi>S</mi><mi>p</mi></msub></math> is the roster speed rating. <math><mi>δ</mi></math> is the match difficulty.</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>v</mi><mi>max</mi></msub><mo>(</mo><mi>p</mi><mo>)</mo>
+        <mo>=</mo>
+        <mo>(</mo><mn>5.4</mn><mo>+</mo><mn>0.035</mn><mo>(</mo><msub><mi>S</mi><mi>p</mi></msub><mo>−</mo><mn>60</mn><mo>)</mo><mo>)</mo>
+        <mo>·</mo>
+        <mo>(</mo><mn>0.82</mn><mo>+</mo><mn>0.18</mn><mspace width="0.2em"/><msub><mi>sta</mi><mi>p</mi></msub><mo>)</mo>
+        <mo>·</mo>
+        <mrow>
+          <mo>{</mo>
+          <mtable>
+            <mtr><mtd><mn>1</mn></mtd><mtd><mtext>if&nbsp;</mtext><msub><mi>t</mi><mi>p</mi></msub><mo>=</mo><msub><mi>t</mi><mi>human</mi></msub></mtd></mtr>
+            <mtr><mtd><mn>0.92</mn><mo>+</mo><mn>0.08</mn><mi>δ</mi></mtd><mtd><mtext>otherwise</mtext></mtd></mtr>
+          </mtable>
+        </mrow>
+      </mrow>
+    </math>
+  </div>
+  <p>If nobody is human (<code>human = −1</code>), every player takes the difficulty factor.</p>
+  <p>Let <math><mi>d</mi><mo>=</mo><mo>‖</mo><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>−</mo><mi>x</mi><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>−</mo><mi>z</mi><mo>)</mo><mo>‖</mo></math> be the distance to the current target, measured before a human stick rewrite.</p>
+  <p>AI speed, used when the player has no stick input:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>s</mi>
+        <mo>=</mo>
+        <mo>min</mo>
+        <mo>(</mo><msub><mi>s</mi><mi>p</mi></msub><mo>,</mo><msub><mi>v</mi><mi>max</mi></msub><mo>,</mo><mn>3.2</mn><mspace width="0.15em"/><mi>d</mi><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p>Human stick, used when <code>p.input</code> is set. The stick vector is already normalised in <code>Game.control</code> (see section 4). Sprint needs stamina above 0.28.</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo>
+        <mo>←</mo>
+        <mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo>
+        <mo>+</mo>
+        <mn>4</mn>
+        <mover><mi>m</mi><mo>^</mo></mover>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>s</mi>
+        <mo>=</mo>
+        <mrow>
+          <mo>{</mo>
+          <mtable>
+            <mtr><mtd><msub><mi>v</mi><mi>max</mi></msub></mtd><mtd><mtext>if sprint and&nbsp;</mtext><msub><mi>sta</mi><mi>p</mi></msub><mo>&gt;</mo><mn>0.28</mn></mtd></mtr>
+            <mtr><mtd><mn>0.72</mn><mspace width="0.15em"/><msub><mi>v</mi><mi>max</mi></msub></mtd><mtd><mtext>otherwise</mtext></mtd></mtr>
+          </mtable>
+        </mrow>
+      </mrow>
+    </math>
+  </div>
+  <p>Wanted velocity uses the post-stick direction, but the stop test still uses the pre-stick distance <math><mi>d</mi></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>w</mi>
+        <mo>=</mo>
+        <mrow>
+          <mo>{</mo>
+          <mtable>
+            <mtr>
+              <mtd><mi>s</mi><mo>·</mo><mfrac><mrow><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>−</mo><mi>x</mi><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>−</mo><mi>z</mi><mo>)</mo></mrow><mrow><mo>‖</mo><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>−</mo><mi>x</mi><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>−</mo><mi>z</mi><mo>)</mo><mo>‖</mo></mrow></mfrac></mtd>
+              <mtd><mtext>if&nbsp;</mtext><mi>d</mi><mo>&gt;</mo><mn>0.02</mn></mtd>
+            </mtr>
+            <mtr><mtd><mn>0</mn></mtd><mtd><mtext>otherwise</mtext></mtd></mtr>
+          </mtable>
+        </mrow>
+      </mrow>
+    </math>
+  </div>
+  <p>Acceleration is capped at 14&nbsp;m/s². If <math><mo>‖</mo><mi>w</mi><mo>−</mo><mi>v</mi><mo>‖</mo><mo>&gt;</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>v</mi>
+        <mo>←</mo>
+        <mi>v</mi>
+        <mo>+</mo>
+        <mo>min</mo><mo>(</mo><mo>‖</mo><mi>w</mi><mo>−</mo><mi>v</mi><mo>‖</mo><mo>,</mo><mn>14</mn><mspace width="0.15em"/><mi>Δt</mi><mo>)</mo>
+        <mo>·</mo>
+        <mfrac>
+          <mrow><mi>w</mi><mo>−</mo><mi>v</mi></mrow>
+          <mrow><mo>‖</mo><mi>w</mi><mo>−</mo><mi>v</mi><mo>‖</mo></mrow>
+        </mfrac>
+      </mrow>
+    </math>
+  </div>
+  <p>Then the body integrates and clamps to a 0.3&nbsp;m inset:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>x</mi><mo>←</mo><mo>clamp</mo><mo>(</mo><mi>x</mi><mo>+</mo><msub><mi>v</mi><mi>x</mi></msub><mi>Δt</mi><mo>,</mo><mo>−</mo><msub><mi>H</mi><mi>L</mi></msub><mo>+</mo><mn>0.3</mn><mo>,</mo><msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>0.3</mn><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>z</mi><mo>←</mo><mo>clamp</mo><mo>(</mo><mi>z</mi><mo>+</mo><msub><mi>v</mi><mi>z</mi></msub><mi>Δt</mi><mo>,</mo><mo>−</mo><msub><mi>H</mi><mi>W</mi></msub><mo>+</mo><mn>0.3</mn><mo>,</mo><msub><mi>H</mi><mi>W</mi></msub><mo>−</mo><mn>0.3</mn><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p>Stamina, heading, jump, and pair separation run after this step. They are collected in section 9.</p>
+
+  <h2 id="choose">3. How each of the ten chooses <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo></math> and <math><msub><mi>s</mi><mi>p</mi></msub></math></h2>
+  <p class="src">Source: <code>AI.think</code> in <code>src/sim/ai.js</code>. Runs every play tick, before <code>movePlayers</code>.</p>
+  <p>For each on-court player, in <code>game.all</code> order:</p>
+  <ol>
+    <li>If this is the human-controlled player during play, use the human rule and skip the rest, including teammate spread.</li>
+    <li>Otherwise decrement the rethink clock: <math><mi>τ</mi><mo>←</mo><mi>τ</mi><mo>−</mo><mn>1</mn><mo>/</mo><mn>60</mn></math>. If <math><mi>τ</mi><mo>&gt;</mo><mn>0</mn></math>, keep the previous target and speed.</li>
+    <li>When <math><mi>τ</mi><mo>≤</mo><mn>0</mn></math>, set <math><mi>τ</mi><mo>←</mo><mn>0.22</mn><mo>+</mo><mn>0.16</mn><mi>U</mi></math> with <math><mi>U</mi></math> uniform on <math><mo>[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>)</mo></math> from the seeded RNG, then choose a new target:
+      <ul>
+        <li>Owner of the ball: on-ball AI.</li>
+        <li>A teammate owns the ball: off-ball offense.</li>
+        <li>Otherwise: defense. That includes a loose ball and a shot in the air, because <code>owner</code> is then null.</li>
+      </ul>
+    </li>
+    <li>After an AI target, spread from teammates closer than 2.1&nbsp;m, then clamp the target to a 0.8&nbsp;m court inset.</li>
+  </ol>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo>
+        <mo>←</mo>
+        <mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo>
+        <mo>+</mo>
+        <mn>1.4</mn>
+        <munder><mo>∑</mo><mi>q</mi></munder>
+        <mfrac>
+          <mrow><mi>p</mi><mo>−</mo><mi>q</mi></mrow>
+          <mi>ℓ</mi>
+        </mfrac>
+        <mtext>&nbsp;for teammates with&nbsp;</mtext>
+        <mn>0.05</mn><mo>&lt;</mo><mi>ℓ</mi><mo>&lt;</mo><mn>2.1</mn>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>←</mo>
+        <mo>clamp</mo><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><mo>−</mo><msub><mi>H</mi><mi>L</mi></msub><mo>+</mo><mn>0.8</mn><mo>,</mo><msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>0.8</mn><mo>)</mo>
+        <mo>,</mo>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>←</mo>
+        <mo>clamp</mo><mo>(</mo><msub><mi>t</mi><mi>z</mi></msub><mo>,</mo><mo>−</mo><msub><mi>H</mi><mi>W</mi></msub><mo>+</mo><mn>0.8</mn><mo>,</mo><msub><mi>H</mi><mi>W</mi></msub><mo>−</mo><mn>0.8</mn><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p>Each player starts with <math><mi>τ</mi></math> drawn as <code>rnd() * 0.3</code>, so the ten rethink clocks are staggered.</p>
+
+  <h2 id="human">4. Human-controlled player</h2>
+  <p class="src">Source: <code>Game.control</code> and <code>Game.movePlayers</code> in <code>src/sim/game.js</code>; <code>humanMove</code> and <code>bestSwitch</code> in <code>src/sim/ai.js</code>.</p>
+  <p>Stick magnitude <math><mi>μ</mi><mo>=</mo><mo>‖</mo><mo>(</mo><msub><mi>m</mi><mi>x</mi></msub><mo>,</mo><msub><mi>m</mi><mi>z</mi></msub><mo>)</mo><mo>‖</mo></math>. The stick counts as driving only when <math><mi>μ</mi><mo>&gt;</mo><mn>0.15</mn></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mover><mi>m</mi><mo>^</mo></mover>
+        <mo>=</mo>
+        <mfrac>
+          <mrow><mo>(</mo><msub><mi>m</mi><mi>x</mi></msub><mo>,</mo><msub><mi>m</mi><mi>z</mi></msub><mo>)</mo></mrow>
+          <mrow><mo>max</mo><mo>(</mo><mn>1</mn><mo>,</mo><mi>μ</mi><mo>)</mo></mrow>
+        </mfrac>
+      </mrow>
+    </math>
+  </div>
+  <p>During play, a driving stick writes <code>p.input</code>. <code>movePlayers</code> then aims 4&nbsp;m along that unit vector and uses the human speed rule from section 2. An idle stick leaves <code>p.input</code> null, so <code>humanMove</code> sets the target:</p>
+  <ul>
+    <li>If the ball is loose and <math><mo>‖</mo><mi>p</mi><mo>−</mo><mtext>ball</mtext><mo>‖</mo><mo>&lt;</mo><mn>4</mn></math>: target = ball, <math><msub><mi>s</mi><mi>p</mi></msub><mo>=</mo><mn>6.2</mn></math>.</li>
+    <li>Otherwise: stay put, <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo><mo>=</mo><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math>, <math><msub><mi>s</mi><mi>p</mi></msub><mo>=</mo><mn>2</mn></math>.</li>
+  </ul>
+  <p>The human idle rule is the only human chase. The computer loose-ball rule in section 8 does not run for the controlled player.</p>
+  <p>Control snaps to a ball-owning teammate when no shot is in the air:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mtext>if owner is a teammate and owner ≠ ctrl and no shot in air, ctrl ← owner</mtext>
+      </mrow>
+    </math>
+  </div>
+  <p>Automatic switch, when enabled, runs only if an opponent owns the ball and the player did not tap a teammate. Let <math><mi>n</mi></math> be the teammate nearest the owner and <math><mi>c</mi></math> the current controlled player:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mo>‖</mo><mi>n</mi><mo>−</mo><mi>o</mi><mo>‖</mo>
+        <mo>+</mo>
+        <mn>1.4</mn>
+        <mo>&lt;</mo>
+        <mo>‖</mo><mi>c</mi><mo>−</mo><mi>o</mi><mo>‖</mo>
+        <mtext>&nbsp;⇒&nbsp;ctrl ← n</mtext>
+      </mrow>
+    </math>
+  </div>
+
+  <h2 id="onball">5. On-ball computer player</h2>
+  <p class="src">Source: <code>onBall</code>, <code>nearestOpp</code>, and <code>bestPass</code> in <code>src/sim/ai.js</code>.</p>
+  <p>A rethink may shoot or pass and return without writing a new dribble target. Those actions are separate from movement. If the player keeps the ball, the code starts a dribble when needed and then drives toward the attack hoop, shading back toward the midline:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>=</mo>
+        <mo>clamp</mo><mo>(</mo><mi>x</mi><mo>+</mo><mn>3.4</mn><mspace width="0.15em"/><msub><mi>d</mi><mi>t</mi></msub><mo>,</mo><mo>−</mo><msub><mi>H</mi><mi>L</mi></msub><mo>+</mo><mn>1</mn><mo>,</mo><msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>1</mn><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>=</mo>
+        <mo>clamp</mo><mo>(</mo><mn>0.82</mn><mspace width="0.15em"/><mi>z</mi><mo>,</mo><mo>−</mo><msub><mi>H</mi><mi>W</mi></msub><mo>+</mo><mn>1</mn><mo>,</mo><msub><mi>H</mi><mi>W</mi></msub><mo>−</mo><mn>1</mn><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>s</mi><mi>p</mi></msub>
+        <mo>=</mo>
+        <mrow>
+          <mo>{</mo>
+          <mtable>
+            <mtr><mtd><mn>4.4</mn></mtd><mtd><mtext>if nearest opponent&nbsp;</mtext><mo>&lt;</mo><mn>1.5</mn></mtd></mtr>
+            <mtr><mtd><mn>6.1</mn></mtd><mtd><mtext>otherwise</mtext></mtd></mtr>
+          </mtable>
+        </mrow>
+      </mrow>
+    </math>
+  </div>
+  <p>When a pass is chosen, each teammate <math><mi>q</mi></math> is scored with openness <math><mi>π</mi><mo>(</mo><mi>q</mi><mo>)</mo></math> equal to the distance from <math><mi>q</mi></math> to the nearest opponent:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>v</mi><mo>(</mo><mi>q</mi><mo>)</mo>
+        <mo>=</mo>
+        <mn>0.7</mn><mspace width="0.15em"/><mi>π</mi><mo>(</mo><mi>q</mi><mo>)</mo>
+        <mo>+</mo>
+        <mn>0.08</mn><mo>(</mo><msub><mi>x</mi><mi>q</mi></msub><mo>−</mo><msub><mi>x</mi><mi>p</mi></msub><mo>)</mo><msub><mi>d</mi><mi>t</mi></msub>
+        <mo>+</mo>
+        <mn>0.3</mn><mspace width="0.15em"/><mi>U</mi>
+      </mrow>
+    </math>
+  </div>
+  <p>The highest score receives the pass. After the target is written, teammate spread from section 3 still runs.</p>
+
+  <h2 id="offball">6. Off-ball offense by roster index</h2>
+  <p class="src">Source: <code>OFFENSE_SPOTS</code> and <code>offense</code> in <code>src/sim/ai.js</code>.</p>
+  <table>
+    <tr><th>Index</th><th>Role</th><th><math><msub><mi>α</mi><mi>i</mi></msub></math></th><th><math><msub><mi>β</mi><mi>i</mi></msub></math></th></tr>
+    <tr><td>0</td><td>PG</td><td>0.42</td><td>0</td></tr>
+    <tr><td>1</td><td>SG</td><td>0.62</td><td>−0.82</td></tr>
+    <tr><td>2</td><td>SF</td><td>0.62</td><td>0.82</td></tr>
+    <tr><td>3</td><td>PF</td><td>0.22</td><td>−0.55</td></tr>
+    <tr><td>4</td><td>C</td><td>0.18</td><td>0.55</td></tr>
+  </table>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>=</mo>
+        <msub><mi>x</mi><mi>h</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo>
+        <mo>−</mo>
+        <msub><mi>d</mi><mi>t</mi></msub>
+        <mo>(</mo><mn>8.5</mn><mo>−</mo><mn>10</mn><mspace width="0.15em"/><msub><mi>α</mi><mi>i</mi></msub><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>=</mo>
+        <mn>8.2</mn><mspace width="0.15em"/><msub><mi>β</mi><mi>i</mi></msub>
+        <mo>,</mo>
+        <msub><mi>s</mi><mi>p</mi></msub>
+        <mo>=</mo>
+        <mn>4.8</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>If a teammate owns the ball at <math><mo>(</mo><msub><mi>x</mi><mi>o</mi></msub><mo>,</mo><msub><mi>z</mi><mi>o</mi></msub><mo>)</mo></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>←</mo>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>+</mo>
+        <mn>0.04</mn><mo>(</mo><msub><mi>x</mi><mi>o</mi></msub><mo>−</mo><msub><mi>t</mi><mi>x</mi></msub><mo>)</mo>
+        <mo>,</mo>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>←</mo>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>+</mo>
+        <mn>0.05</mn><mo>(</mo><msub><mi>z</mi><mi>o</mi></msub><mo>−</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p>Right-hoop numeric bases, before the owner blend and before spread. Left-hoop <math><mi>x</mi></math> values flip sign; <math><mi>z</mi></math> stays the same.</p>
+  <table>
+    <tr><th>Role</th><th>Right hoop <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo></math></th><th>Left hoop <math><mi>x</mi></math></th></tr>
+    <tr><td>PG</td><td>(8.4254, 0)</td><td>−8.4254</td></tr>
+    <tr><td>SG</td><td>(10.4254, −6.724)</td><td>−10.4254</td></tr>
+    <tr><td>SF</td><td>(10.4254, 6.724)</td><td>−10.4254</td></tr>
+    <tr><td>PF</td><td>(6.4254, −4.510)</td><td>−6.4254</td></tr>
+    <tr><td>C</td><td>(6.0254, 4.510)</td><td>−6.0254</td></tr>
+  </table>
+  <p>If the ball is loose, <code>offense</code> still writes the spot, then <code>chaseLoose</code> overwrites target and speed with the loose-ball rule.</p>
+
+  <h2 id="defense">7. Defense by roster index</h2>
+  <p class="src">Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
+  <p>Player <math><mo>(</mo><mi>t</mi><mo>,</mo><mi>i</mi><mo>)</mo></math> marks opponent <math><mo>(</mo><mn>1</mn><mo>−</mo><mi>t</mi><mo>,</mo><mi>i</mi><mo>)</mo></math>. PG marks PG, SG marks SG, and so on. Marks do not swap. The defended hoop is the opponent’s attack hoop, <math><msub><mi>x</mi><mrow><mi>h</mi><mo>,</mo><mtext>def</mtext></mrow></msub><mo>=</mo><msub><mi>x</mi><mi>h</mi></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>t</mi><mo>)</mo></math>.</p>
+  <p>Default help position, with <math><mi>sign</mi><mo>(</mo><mn>0</mn><mo>)</mo><mo>=</mo><mo>+</mo><mn>1</mn></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>=</mo>
+        <msub><mi>x</mi><mi>m</mi></msub>
+        <mo>+</mo>
+        <mn>0.22</mn>
+        <mo>(</mo><msub><mi>x</mi><mrow><mi>h</mi><mo>,</mo><mtext>def</mtext></mrow></msub><mo>−</mo><msub><mi>x</mi><mi>m</mi></msub><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>=</mo>
+        <mn>0.92</mn><mspace width="0.15em"/><msub><mi>z</mi><mi>m</mi></msub>
+        <mo>+</mo>
+        <mn>0.55</mn><mspace width="0.15em"/><mi>sign</mi><mo>(</mo><msub><mi>z</mi><mi>m</mi></msub><mo>)</mo>
+        <mo>,</mo>
+        <msub><mi>s</mi><mi>p</mi></msub>
+        <mo>=</mo>
+        <mn>5.2</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>If the mark owns the ball:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>t</mi><mi>x</mi></msub>
+        <mo>=</mo>
+        <msub><mi>x</mi><mi>o</mi></msub>
+        <mo>+</mo>
+        <mn>0.22</mn>
+        <mo>(</mo><msub><mi>x</mi><mrow><mi>h</mi><mo>,</mo><mtext>def</mtext></mrow></msub><mo>−</mo><msub><mi>x</mi><mi>o</mi></msub><mo>)</mo>
+        <mo>,</mo>
+        <msub><mi>t</mi><mi>z</mi></msub>
+        <mo>=</mo>
+        <msub><mi>z</mi><mi>o</mi></msub>
+        <mo>,</mo>
+        <msub><mi>s</mi><mi>p</mi></msub>
+        <mo>=</mo>
+        <mn>6.3</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>A steal is attempted when distance to the owner is below 1.0 and <math><mi>U</mi><mo>&lt;</mo><mn>0.08</mn></math>. That on-ball branch returns immediately, so the shot-jump test below does not run on the same rethink.</p>
+  <p>If the ball is loose, the default mark is overwritten by the chase rule. If a shot is in the air and distance to the ball is below 2.2&nbsp;m, the defender jumps. A shot in the air is also a loose ball, so chase runs first and the jump test can still fire.</p>
+
+  <h2 id="loose">8. Loose-ball rule</h2>
+  <p class="src">Source: <code>chaseLoose</code> in <code>src/sim/ai.js</code>; <code>path</code> in <code>src/sim/ball.js</code>.</p>
+  <p><code>path(ball, 1.6, 5)</code> copies the ball, steps the same integrator for <math><mo>round</mo><mo>(</mo><mn>1.6</mn><mo>×</mo><mn>60</mn><mo>)</mo><mo>=</mo><mn>96</mn></math> ticks, and records a sample every 5 ticks. Landing is the first sample with <math><mi>y</mi><mo>&lt;</mo><mn>1.4</mn></math>. If none of those samples is that low, landing is the current ball position.</p>
+  <p>Teammates are sorted by distance to that landing. The first and second nearest chase:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo>
+        <mo>=</mo>
+        <mtext>landing</mtext>
+        <mo>,</mo>
+        <msub><mi>s</mi><mi>p</mi></msub>
+        <mo>=</mo>
+        <mn>6.6</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>The other three hold a short step toward the landing:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo>
+        <mo>=</mo>
+        <mi>p</mi>
+        <mo>+</mo>
+        <mn>0.15</mn>
+        <mo>(</mo><mtext>landing</mtext><mo>−</mo><mi>p</mi><mo>)</mo>
+        <mo>,</mo>
+        <msub><mi>s</mi><mi>p</mi></msub>
+        <mo>=</mo>
+        <mn>3.4</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>A chaser jumps if distance to the landing is below 1.3&nbsp;m and the live ball height is above 1.5&nbsp;m. The human uses this computer chase only when not controlling that body. The controlled human uses the idle-stick rule in section 4.</p>
+
+  <h2 id="dead">9. Dead-ball placement</h2>
+  <p class="src">Source: <code>Game.step</code>, <code>placeTipoff</code>, <code>startInbound</code>, and <code>startFreeThrows</code> in <code>src/sim/game.js</code>.</p>
+  <p><code>movePlayers</code> does not run while the state is tip-off, dead, quarter, inbound, or free throw. Jump integration in <code>tickPlayers</code> still runs, which is how the tip-off jump happens.</p>
+
+  <h3>Tip-off</h3>
+  <p>Home uses <math><mi>d</mi><mo>=</mo><mo>−</mo><mn>1</mn></math> and Away uses <math><mi>d</mi><mo>=</mo><mo>+</mo><mn>1</mn></math>. These placement signs are independent of the attack directions.</p>
+  <table>
+    <tr><th>Index</th><th>Role</th><th><math><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math></th></tr>
+    <tr><td>0</td><td>PG</td><td>(−1.1 d, 0)</td></tr>
+    <tr><td>1</td><td>SG</td><td>(−3.4 d, −3.2)</td></tr>
+    <tr><td>2</td><td>SF</td><td>(−3.4 d, 3.2)</td></tr>
+    <tr><td>3</td><td>PF</td><td>(−6.2 d, −5.4)</td></tr>
+    <tr><td>4</td><td>C</td><td>(−6.2 d, 5.4)</td></tr>
+  </table>
+  <p>Velocity is zeroed. Heading is 0 if <math><mi>d</mi><mo>&gt;</mo><mn>0</mn></math>, otherwise <math><mi>π</mi></math>. The two centres jump after 0.55&nbsp;s.</p>
+
+  <h3>Inbound</h3>
+  <p>The ball is inbounded at <math><mo>(</mo><msub><mi>x</mi><mi>b</mi></msub><mo>,</mo><msub><mi>z</mi><mi>b</mi></msub><mo>)</mo></math>. Inward sign <math><mi>σ</mi><mo>=</mo><mo>+</mo><mn>1</mn></math> if <math><msub><mi>x</mi><mi>b</mi></msub><mo>&lt;</mo><mn>0</mn></math>, else <math><mi>σ</mi><mo>=</mo><mo>−</mo><mn>1</mn></math>. The taker is always roster index 0, placed at the inbound spot.</p>
+  <p>Teammates <math><mi>i</mi><mo>=</mo><mn>1</mn><mo>…</mo><mn>4</mn></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>x</mi>
+        <mo>=</mo>
+        <mo>clamp</mo>
+        <mo>(</mo>
+        <msub><mi>x</mi><mi>b</mi></msub>
+        <mo>+</mo>
+        <mi>σ</mi>
+        <mo>(</mo><mn>5.2</mn><mo>+</mo><mn>1.3</mn><mo>(</mo><mi>i</mi><mo>−</mo><mn>1</mn><mo>)</mo><mo>)</mo>
+        <mo>,</mo>
+        <mo>−</mo><msub><mi>H</mi><mi>L</mi></msub><mo>+</mo><mn>1.2</mn>
+        <mo>,</mo>
+        <msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>1.2</mn>
+        <mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p><math><mi>z</mi></math> comes from <math><mo>(</mo><mo>−</mo><mn>6.2</mn><mo>,</mo><mn>6.2</mn><mo>,</mo><mo>−</mo><mn>2.4</mn><mo>,</mo><mn>2.4</mn><mo>)</mo></math> and is then clamped to <math><mo>[</mo><mo>−</mo><msub><mi>H</mi><mi>W</mi></msub><mo>+</mo><mn>1.2</mn><mo>,</mo><msub><mi>H</mi><mi>W</mi></msub><mo>−</mo><mn>1.2</mn><mo>]</mo></math>.</p>
+  <p>Defenders <math><mi>i</mi><mo>=</mo><mn>0</mn><mo>…</mo><mn>4</mn></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>x</mi>
+        <mo>=</mo>
+        <mo>clamp</mo>
+        <mo>(</mo>
+        <msub><mi>x</mi><mi>b</mi></msub>
+        <mo>+</mo>
+        <mi>σ</mi>
+        <mo>(</mo><mn>6.8</mn><mo>+</mo><mn>0.9</mn><mspace width="0.15em"/><mi>i</mi><mo>)</mo>
+        <mo>,</mo>
+        <mo>−</mo><msub><mi>H</mi><mi>L</mi></msub><mo>+</mo><mn>1.2</mn>
+        <mo>,</mo>
+        <msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>1.2</mn>
+        <mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>z</mi>
+        <mo>=</mo>
+        <mo>clamp</mo>
+        <mo>(</mo>
+        <mo>(</mo><mi>i</mi><mo>−</mo><mn>2</mn><mo>)</mo><mo>·</mo><mn>2.8</mn>
+        <mo>,</mo>
+        <mo>−</mo><msub><mi>H</mi><mi>W</mi></msub><mo>+</mo><mn>1.2</mn>
+        <mo>,</mo>
+        <msub><mi>H</mi><mi>W</mi></msub><mo>−</mo><mn>1.2</mn>
+        <mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+
+  <h3>Free throw</h3>
+  <p>Only the shooter is placed:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>x</mi>
+        <mo>=</mo>
+        <msub><mi>d</mi><mi>t</mi></msub>
+        <mo>(</mo><msub><mi>H</mi><mi>L</mi></msub><mo>−</mo><mn>19</mn><mo>×</mo><mn>0.3048</mn><mo>)</mo>
+        <mo>=</mo>
+        <msub><mi>d</mi><mi>t</mi></msub>
+        <mo>·</mo>
+        <mn>8.5344</mn>
+        <mo>,</mo>
+        <mi>z</mi>
+        <mo>=</mo>
+        <mn>0</mn>
+      </mrow>
+    </math>
+  </div>
+  <p>The other nine players keep the positions they had when the whistle blew.</p>
+
+  <h2 id="body">10. Collision, stamina, heading, jump, court clamp</h2>
+  <p class="src">Source: <code>Game.movePlayers</code>, <code>Game.tickPlayers</code>, and <code>Game.jump</code> in <code>src/sim/game.js</code>; <code>wrap</code> in <code>src/sim/rng.js</code>.</p>
+  <p>Court clamp after integration is the 0.3&nbsp;m inset in section 2. Pair separation does not clamp again.</p>
+  <p>Stamina uses speed after the velocity update, <math><mtext>spd</mtext><mo>=</mo><mo>‖</mo><mi>v</mi><mo>‖</mo></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>sta</mi><mi>p</mi></msub>
+        <mo>←</mo>
+        <mo>clamp</mo>
+        <mo>(</mo>
+        <msub><mi>sta</mi><mi>p</mi></msub>
+        <mo>−</mo>
+        <mi>Δt</mi>
+        <mo>·</mo>
+        <mrow>
+          <mo>{</mo>
+          <mtable>
+            <mtr><mtd><mn>0.035</mn></mtd><mtd><mtext>if spd&nbsp;&gt;&nbsp;6.2</mtext></mtd></mtr>
+            <mtr><mtd><mn>0.012</mn></mtd><mtd><mtext>if 3.4&nbsp;&lt;&nbsp;spd&nbsp;≤&nbsp;6.2</mtext></mtd></mtr>
+            <mtr><mtd><mo>−</mo><mn>0.02</mn></mtd><mtd><mtext>otherwise</mtext></mtd></mtr>
+          </mtable>
+        </mrow>
+        <mo>,</mo>
+        <mn>0.35</mn>
+        <mo>,</mo>
+        <mn>1</mn>
+        <mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p>Heading turns toward velocity when moving, otherwise it holds. The shortest signed difference uses <code>wrap</code>, and the turn rate is at most 9&nbsp;rad/s:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>h</mi><mtext>want</mtext></msub>
+        <mo>=</mo>
+        <mrow>
+          <mo>{</mo>
+          <mtable>
+            <mtr><mtd><mo>atan2</mo><mo>(</mo><msub><mi>v</mi><mi>z</mi></msub><mo>,</mo><msub><mi>v</mi><mi>x</mi></msub><mo>)</mo></mtd><mtd><mtext>if spd&nbsp;&gt;&nbsp;0.4</mtext></mtd></mtr>
+            <mtr><mtd><mi>h</mi></mtd><mtd><mtext>otherwise</mtext></mtd></mtr>
+          </mtable>
+        </mrow>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>h</mi>
+        <mo>←</mo>
+        <mo>wrap</mo>
+        <mo>(</mo>
+        <mi>h</mi>
+        <mo>+</mo>
+        <mo>clamp</mo>
+        <mo>(</mo>
+        <mo>wrap</mo><mo>(</mo><msub><mi>h</mi><mtext>want</mtext></msub><mo>−</mo><mi>h</mi><mo>)</mo>
+        <mo>,</mo>
+        <mo>−</mo><mn>9</mn><mi>Δt</mi>
+        <mo>,</mo>
+        <mn>9</mn><mi>Δt</mi>
+        <mo>)</mo>
+        <mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <p>Jump starts only if the player is not already jumping and <math><mi>y</mi><mo>≤</mo><mn>0.02</mn></math>. Rebound rating <math><msub><mi>R</mi><mi>p</mi></msub></math> sets the launch speed. Vertical motion is integrated in <code>tickPlayers</code>, including on dead balls:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>v</mi><mi>y</mi></msub>
+        <mo>=</mo>
+        <mn>4.6</mn>
+        <mo>+</mo>
+        <mn>0.012</mn>
+        <mo>(</mo><msub><mi>R</mi><mi>p</mi></msub><mo>−</mo><mn>60</mn><mo>)</mo>
+      </mrow>
+    </math>
+  </div>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <msub><mi>v</mi><mi>y</mi></msub>
+        <mo>←</mo>
+        <msub><mi>v</mi><mi>y</mi></msub>
+        <mo>−</mo>
+        <mn>18</mn><mspace width="0.15em"/><mi>Δt</mi>
+        <mo>,</mo>
+        <mi>y</mi>
+        <mo>←</mo>
+        <mi>y</mi>
+        <mo>+</mo>
+        <msub><mi>v</mi><mi>y</mi></msub>
+        <mi>Δt</mi>
+      </mrow>
+    </math>
+  </div>
+  <p>Landing sets <math><mi>y</mi><mo>=</mo><mn>0</mn></math>, <math><msub><mi>v</mi><mi>y</mi></msub><mo>=</mo><mn>0</mn></math>, and clears the jump flag.</p>
+  <p>After every player has moved, each pair with distance <math><mi>ℓ</mi></math> is pushed apart if <math><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mo>&lt;</mo><mi>ℓ</mi><mo>&lt;</mo><mn>1.28</mn></math>:</p>
+  <div class="eq">
+    <math display="block">
+      <mrow>
+        <mi>k</mi>
+        <mo>=</mo>
+        <mn>0.62</mn>
+        <mfrac>
+          <mrow><mn>1.28</mn><mo>−</mo><mi>ℓ</mi></mrow>
+          <mi>ℓ</mi>
+        </mfrac>
+      </mrow>
+    </math>
+  </div>
+  <p>With <math><mi>Δ</mi><mo>=</mo><mi>q</mi><mo>−</mo><mi>p</mi></math>, the code does <math><mi>p</mi><mo>←</mo><mi>p</mi><mo>−</mo><mi>k</mi><mi>Δ</mi></math> and <math><mi>q</mi><mo>←</mo><mi>q</mi><mo>+</mo><mi>k</mi><mi>Δ</mi></math>.</p>
+
+  <h2 id="limits">11. Limits</h2>
+  <ul class="plain">
+    <li>No screens. Off-ball offense holds a roster spot; it does not set a pick.</li>
+    <li>No mark swaps. Defense always marks the opponent with the same roster index.</li>
+    <li>Shot, steal, catch, block, and pass are separate from the movement step. A rethink may shoot or pass instead of writing a new dribble target. Catch and block live in <code>handleBall</code>, after movement.</li>
+    <li>Bench players do not move until they enter the on-court five.</li>
+  </ul>
+
+  <h2 id="diffs">12. Code notes versus a simplified write-up</h2>
+  <p>The formulas above follow the current source. These details are easy to miss if the motion step is summarised too tightly:</p>
+  <ul class="plain">
+    <li>The stick is idle unless <math><mi>μ</mi><mo>&gt;</mo><mn>0.15</mn></math>.</li>
+    <li><code>movePlayers</code> measures <math><mi>d</mi></math> before rewriting the human target. Wanted velocity is zero when that old distance is ≤ 0.02, even if the stick has just set a new 4&nbsp;m target. After an idle frame the stored target is the player’s own position, so the first driving tick can stall for one frame.</li>
+    <li>The human-controlled player skips teammate spread.</li>
+    <li>On-ball defense returns before the shot-jump test.</li>
+    <li>A shot in the air is a loose ball, so chase overwrites the defensive mark, then the jump test may still run.</li>
+    <li>Inbound teammate and defender <math><mi>z</mi></math> values are clamped to the 1.2&nbsp;m inset.</li>
+    <li>Free-throw placement moves only the shooter.</li>
+    <li>Jump gravity is 18&nbsp;m/s², integrated every tick, including when <code>movePlayers</code> is idle.</li>
+    <li>Right-hoop offense <math><mi>x</mi></math> values from the court constants are 8.4254, 10.4254, 6.4254, and 6.0254. A three-decimal rounding of those spots is 8.425, 10.425, 6.425, and 6.025.</li>
+  </ul>
+  <p class="src">This page is static HTML and MathML. It does not load a math CDN.</p>
+</main>
+</body>
+</html>

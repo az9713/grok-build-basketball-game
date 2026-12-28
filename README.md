@@ -6,6 +6,8 @@ A five-on-five basketball game for the browser. Full court, bouncing ball, shot 
 
 How to play: [docs/how-to-play.html](https://az9713.github.io/grok-build-basketball-game/docs/how-to-play.html)
 
+Player movement math: [docs/player-movement.html](https://az9713.github.io/grok-build-basketball-game/docs/player-movement.html)
+
 Development journey: [DEVELOPMENT-JOURNEY.html](https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html)
 
 The architecture follows the football findings in `docs/football-game-learnings.html`: simulation without graphics, a seeded 60 Hz step, one ball integrator, and a procedural arena.

@@ -25,6 +25,9 @@ test('a made basket scores two or three from the shot, not a goal line', () => {
   g.shot = { p: g.teams[0].players[1], t: 0, three: true, free: false };
   g.madeBasket(1);
   assert.deepEqual(g.score, [5, 0]);
+  assert.equal(g.state, 'inbound');
+  assert.equal(g.inbound.team, 1);
+  assert.ok(g.inbound.x > 0);
 });
 
 test('three-point line uses distance from the hoop', () => {

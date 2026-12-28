@@ -88,7 +88,7 @@ function events() {
     if (e.type === 'rim') A.play('rim');
     if (e.type === 'board') A.play('board');
     if (e.type === 'whistle' || e.type === 'foul') A.play('whistle');
-    if (e.type === 'shot') banner(e.three ? 'THREE' : 'SHOT', e.p.a.name);
+    if (e.type === 'shot' && e.p.t === game.human) banner(e.three ? 'THREE' : 'SHOT', 'Ball is in the air');
     if (e.type === 'score') {
       A.play('swish');
       A.play('score');
@@ -128,10 +128,12 @@ function hud(held) {
   if (game.state === 'tipoff') $('poss').textContent = 'Tip-off — watch the jump';
   else if (game.state === 'inbound') $('poss').textContent = game.human === game.inbound?.team ? 'Your inbound' : 'Opponent inbound';
   else if (game.state === 'freethrow') $('poss').textContent = 'Free throw';
+  else if (game.shot) $('poss').textContent = 'Shot in the air — watch the ball';
   else if (youHave) $('poss').textContent = game.owner === c ? 'You have the ball' : `Teammate ${game.owner.a.name} has the ball`;
   else if (theyHave) $('poss').textContent = 'Opponent has the ball — press E to steal';
   else $('poss').textContent = 'Loose ball — run to it';
-  if (game.state === 'play' && youHave) {
+  if (game.state === 'play' && game.shot) $('cap').textContent = 'Rebound: run to the ball · F jump';
+  else if (game.state === 'play' && youHave) {
     const hoop = game.hoop(game.human);
     const far = c && Math.hypot(c.x - hoop.x, c.z - hoop.z) > 8.5;
     $('cap').textContent = far
@@ -178,14 +180,17 @@ function drawRadar() {
 function cameraFollow(dt) {
   const focus = game.ball;
   const inbound = game.state === 'inbound';
+  const flying = !!game.shot;
   const tx = inbound
     ? (game.inbound?.taker?.x ?? focus.x) * 0.62
-    : ((game.ctrl?.x ?? focus.x) * 0.35) + focus.x * 0.45;
-  const tz = inbound ? 0 : ((game.ctrl?.z ?? focus.z) * 0.25) + focus.z * 0.35;
+    : flying
+      ? focus.x * 0.82
+      : ((game.ctrl?.x ?? focus.x) * 0.35) + focus.x * 0.45;
+  const tz = inbound ? 0 : flying ? focus.z * 0.55 : ((game.ctrl?.z ?? focus.z) * 0.25) + focus.z * 0.35;
   camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 2.4);
-  camera.position.y += ((inbound ? 10.2 : 7.4) - camera.position.y) * Math.min(1, dt * 2);
+  camera.position.y += ((inbound ? 10.2 : flying ? 8.2 : 7.4) - camera.position.y) * Math.min(1, dt * 2);
   camera.position.z += ((inbound ? 17.5 : 13.4) - camera.position.z) * Math.min(1, dt * 2);
-  camera.lookAt(inbound ? tx * 0.7 : tx * 0.55, 1.15, inbound ? 0 : tz * 0.25);
+  camera.lookAt(inbound ? tx * 0.7 : flying ? focus.x : tx * 0.55, flying ? Math.max(1.4, focus.y) : 1.15, inbound ? 0 : tz * 0.25);
 }
 
 function frame(now) {

@@ -569,7 +569,7 @@ export class Game {
       this.freeThrow = null;
     }
     this.shot = null;
-    this.startInbound(1 - team, -dir * (HALF_L - 0.4), 0);
+    this.startInbound(1 - team, dir * (HALF_L - 0.4), 0);
   }
 
   checkBounds() {
@@ -603,12 +603,12 @@ export class Game {
     const dir = this.attack[team];
     const spots = [[-6, -6], [-6, 6], [-10, -2], [-10, 2]];
     this.teams[team].players.slice(1).forEach((p, i) => {
-      p.x = clamp(x - dir * (4 + i), -HALF_L + 1, HALF_L - 1);
+      p.x = clamp(x - dir * (5 + i * 1.4), -HALF_L + 1, HALF_L - 1);
       p.z = clamp(spots[i][1], -HALF_W + 1, HALF_W - 1);
     });
     this.teams[1 - team].players.forEach((p, i) => {
-      p.x = clamp(x - dir * (5.5 + i * 0.4), -HALF_L + 1, HALF_L - 1);
-      p.z = clamp((i - 2) * 2.4, -HALF_W + 1, HALF_W - 1);
+      p.x = clamp(x - dir * (6.5 + i * 0.8), -HALF_L + 1, HALF_L - 1);
+      p.z = clamp((i - 2) * 3.1, -HALF_W + 1, HALF_W - 1);
     });
     this.inbound = { team, taker, x, z };
     this.possession = team;

@@ -57,8 +57,8 @@ function setup() {
   ring.position.y = 0.03;
   scene.add(ring);
   ballMark = new THREE.Mesh(
-    new THREE.RingGeometry(0.22, 0.32, 24),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+    new THREE.RingGeometry(0.28, 0.42, 24),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4, side: THREE.DoubleSide }),
   );
   ballMark.rotation.x = -Math.PI / 2;
   ballMark.position.y = 0.04;
@@ -163,7 +163,7 @@ function frame(now) {
     }
   }
   ball.position.set(game.ball.x, game.ball.y, game.ball.z);
-  ball.scale.setScalar(1.35);
+  ball.scale.setScalar(1.7);
   if (ballMark) {
     ballMark.position.x = game.ball.x;
     ballMark.position.z = game.ball.z;

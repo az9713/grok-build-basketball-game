@@ -167,7 +167,7 @@
     <li>Playthroughs recorded HUD text and screenshots. The last caption-following match reached inbound, completed Space, and left the home team with the ball.</li>
     <li>The final play screenshot was copied to <code>media/night-court-playtest-final.png</code>.</li>
     <li><code>npm run build</code> wrote <code>dist/index.html</code>, the hashed game bundle, <code>player.glb</code>, clips, textures, and both docs HTML files.</li>
-    <li>Not verified at the time of this writing: a live GitHub Pages URL. The repository reported <code>has_pages: false</code> before the Pages workflow was committed. A local Vite serve is not the same claim as a public Pages deploy.</li>
+    <li>GitHub Pages deploy run <a href="https://github.com/az9713/grok-build-basketball-game/actions/runs/52354746396">52354746396</a> finished <code>success</code>. Live checks returned HTTP 200 for the game page, <code>./assets/index-DOdTqDhu.js</code>, <code>player.glb</code>, <code>clips.json</code>, the how-to page, the football learnings page, this journey, and the playtest screenshot. The first probe, eight seconds after Pages was enabled, returned 404. The deploy had not finished yet.</li>
     <li>Not verified: real phone play, gamepad, or audio by ear.</li>
   </ul>
   <p><img src="media/night-court-playtest-final.png" alt="Night Court after a new-player playthrough, score 0-2, inbound completed, home team with the ball"></p>
@@ -177,14 +177,14 @@
     <li>Player kits still come from the football rig. The game stands without basketball-specific meshes.</li>
     <li>Rebound scrums still bunch. Live spacing is better than the first pile, not perfect.</li>
     <li>Git commit history still showed a personal mailbox at the start of this journey write. File contents no longer contained that address. History rewrite and a force push were not done in the same breath as this document, because that rewrite changes every commit id.</li>
-    <li>GitHub Pages still needed a workflow, a Pages enable call, and a live URL check when this document was started.</li>
+    <li>GitHub Pages is live. A browser playthrough of the public URL was not repeated after deploy; the live check was HTTP status and asset presence.</li>
   </ul>
 
   <h2>Knowledge captured</h2>
   <p><code>docs/football-game-learnings.html</code> holds the football study. <code>docs/how-to-play.html</code> holds the control table. <code>README.md</code> holds local run steps and, after the public-repo request, the intended play URL. This file is the process record.</p>
 
   <h2 id="stand">8. Where things stand</h2>
-  <p>Night Court is a playable local 5v5 browser game on <code>main</code>. The last pushed playtest commit before this journey was <code>165f330</code>. The intended public play URL is <a href="https://az9713.github.io/grok-build-basketball-game/">https://az9713.github.io/grok-build-basketball-game/</a>. That URL is only real after Pages is enabled and the workflow deploys <code>dist/</code>.</p>
+  <p>Night Court is a playable 5v5 browser game on <code>main</code>. Play it at <a href="https://az9713.github.io/grok-build-basketball-game/">https://az9713.github.io/grok-build-basketball-game/</a>. The README Play link points at that URL. This journey is at <a href="https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html">https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html</a>.</p>
   <p>Next options: confirm the Pages deploy, replace the football kits, or loosen rebound spacing. None of those are promised here.</p>
 </main>
 </body>

@@ -15,6 +15,7 @@
       --body: #d5deea;
       --accent: #f0a04b;
       --note: #1a2130;
+      --why: #8b9bb0;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -59,7 +60,7 @@
     th { color: var(--muted); font-weight: 600; }
     .eq {
       display: block;
-      margin: 10px 0 14px;
+      margin: 10px 0 6px;
       padding: 10px 12px;
       background: var(--card);
       border-left: 3px solid var(--accent);
@@ -72,7 +73,23 @@
       border-left: 3px solid var(--accent);
       background: var(--note);
     }
+    .why {
+      margin: 0 0 16px;
+      padding: 8px 12px 8px 14px;
+      color: var(--why);
+      font-size: 14.5px;
+      line-height: 1.5;
+      border-left: 3px solid #3a4a62;
+      background: #0c1018;
+    }
+    .why strong {
+      color: #b7c4d6;
+      font-weight: 600;
+    }
+    .why code { background: #151b27; }
     ul.plain { padding-left: 20px; }
+    ul.plain li { margin: 0 0 10px; }
+    ul.plain .why { margin-top: 6px; }
   </style>
 </head>
 <body>
@@ -80,6 +97,7 @@
   <h1>Night <em>Court</em></h1>
   <p class="meta">Player-movement math. Court origin is centre. Distances are metres. Time is seconds. The live match steps at 60&nbsp;Hz.</p>
   <p>Play: <a href="../">Night Court</a>. Controls: <a href="how-to-play.html">how to play</a>. Source of truth is the current simulation, mainly <code>src/sim/game.js</code>, <code>src/sim/ai.js</code>, <code>src/sim/court.js</code>, and <code>src/sim/ball.js</code>.</p>
+  <p>Each equation is followed by a muted <strong>Why</strong> note. The note says why the expression is in the model, what it does in play, why the constants have those values when the source or a clear modeling reason supports that, and which file and function it comes from. A constant with no deeper derivation is named as a chosen game constant, then the note says what that choice does on the floor.</p>
 
   <nav>
     <ol>
@@ -107,6 +125,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The match is a fixed 60&nbsp;Hz simulation, so every velocity, stamina, heading, and jump update uses the same time step. That keeps Node tests and the browser on the same clock. The value is the chosen tick rate in <code>src/sim/court.js</code> as <code>DT</code>; <code>Game.step</code>, <code>Game.movePlayers</code>, and <code>Game.tickPlayers</code> in <code>src/sim/game.js</code> consume it. <code>AI.think</code> in <code>src/sim/ai.js</code> subtracts the same <code>1/60</code> from each rethink clock.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -116,6 +135,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> NBA regulation length and width are 94&nbsp;ft and 50&nbsp;ft. Multiplying by 0.3048 converts those feet to metres so the rest of the sim can use SI units. The 0.3048 factor is the international foot. These are <code>COURT_L</code>, <code>COURT_W</code>, and <code>FT</code> in <code>src/sim/court.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -125,7 +145,9 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The origin is centre court, so half-length and half-width are the distances from centre to the baselines and sidelines. Clamps, hoop placement, and free-throw placement all measure from those halves. Source: <code>HALF_L</code> and <code>HALF_W</code> in <code>src/sim/court.js</code>.</p>
   <p>Team <math><mi>t</mi></math> attacks direction <math><msub><mi>d</mi><mi>t</mi></msub><mo>∈</mo><mo>{</mo><mo>+</mo><mn>1</mn><mo>,</mo><mo>−</mo><mn>1</mn><mo>}</mo></math>. At tip-off, Home (<math><mi>t</mi><mo>=</mo><mn>0</mn></math>) has <math><msub><mi>d</mi><mn>0</mn></msub><mo>=</mo><mo>+</mo><mn>1</mn></math> and Away has <math><msub><mi>d</mi><mn>1</mn></msub><mo>=</mo><mo>−</mo><mn>1</mn></math>. The signs swap at the start of quarter 3.</p>
+  <p class="why"><strong>Why.</strong> A signed attack direction lets one hoop formula serve both ends. Home attacking <math><mo>+</mo><mi>x</mi></math> in the first half matches the usual “right basket” start. The swap at quarter 3 is the half-time change of ends. Source: <code>this.attack = [1, -1]</code> in the <code>Game</code> constructor, <code>attackDir</code>, and the quarter-3 assignment in <code>stepDead</code>, all in <code>src/sim/game.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -138,8 +160,11 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The hoop sits 5.25&nbsp;ft in from the baseline on the NBA court, centred on the width. Offense spots, on-ball drives, and defensive help all aim relative to this point. The 5.25&nbsp;ft figure is <code>HOOP_FROM_BASELINE</code> in <code>src/sim/court.js</code>; <code>hoopX</code> and <code>Game.hoop</code> apply the attack sign. Height of the rim is stored separately as <code>HOOP_Y</code> and is not used by the floor-movement step.</p>
   <p>The right hoop sits at <math><mi>x</mi><mo>=</mo><mn>12.7254</mn></math>. Each side has five on-court players, roster index <math><mi>i</mi><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>,</mo><mn>2</mn><mo>,</mo><mn>3</mn><mo>,</mo><mn>4</mn><mo>}</mo></math> = PG, SG, SF, PF, C. The two bench players on each side stay out of <code>game.all</code> until a substitution copies the outgoing player’s <math><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math> onto the incoming player. Only those ten on-court bodies move.</p>
+  <p class="why"><strong>Why.</strong> <math><mn>12.7254</mn><mo>=</mo><mn>14.3256</mn><mo>−</mo><mn>1.6002</mn></math> is the right-hoop <math><mi>x</mi></math> from the formula above. Roster index is the role key for offense spots and man-to-man marks, so PG always maps to index 0. Bench players stay out of <code>game.all</code> so the movement loop only walks the ten live bodies. A substitution copies <math><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math> so the incoming player appears where the tired one left. Source: <code>makePlayer</code>, the <code>Game</code> constructor’s <code>all</code> list, and <code>subTired</code> in <code>src/sim/game.js</code>; roles in <code>src/sim/data.js</code>.</p>
   <p>Each mover stores position <math><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math>, velocity <math><mo>(</mo><msub><mi>v</mi><mi>x</mi></msub><mo>,</mo><msub><mi>v</mi><mi>z</mi></msub><mo>)</mo></math>, heading <math><mi>h</mi></math>, jump height <math><mi>y</mi></math>, stamina <math><msub><mi>sta</mi><mi>p</mi></msub></math>, target <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo></math>, and preferred speed <math><msub><mi>s</mi><mi>p</mi></msub></math>.</p>
+  <p class="why"><strong>Why.</strong> These are the state variables the shared motion step reads and writes. Target and preferred speed are chosen by AI or by the human stick; the motion step then turns that wish into a capped velocity and a new floor position. Jump height is integrated separately so a player can leave the floor for a tip, rebound, or contest. Source: <code>makePlayer</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="shared">2. Shared motion step</h2>
   <p class="src">Source: <code>Game.vmax</code> and <code>Game.movePlayers</code> in <code>src/sim/game.js</code>. Called from <code>Game.step</code> only while <code>state === 'play'</code>, after <code>AI.think</code>.</p>
@@ -163,8 +188,11 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> This cap is the top speed the motion step will allow, so a high speed rating, fresh stamina, and (for the computer) a harder difficulty all show up as faster bodies. The 5.4&nbsp;m/s base at rating 60, the 0.035&nbsp;m/s per rating point, the stamina mix 0.82+0.18·sta, and the difficulty mix 0.92+0.08·δ are chosen game constants in <code>Game.vmax</code>. Roster ratings are clamped to 48–96 in <code>src/sim/data.js</code>, so the base sits near 5.0–6.7&nbsp;m/s before stamina. Full stamina leaves the cap unchanged; the 0.35 stamina floor still leaves 0.82+0.18·0.35 = 0.883 of the base. The human side always uses factor 1, so menu difficulty applies only to computer-controlled teams. Menu values are Rookie 0.75, Pro 1, and All-star 1.2 in <code>src/main.js</code>, which make the computer factor 0.98, 1.00, and 1.016. Source: <code>Game.vmax</code> in <code>src/sim/game.js</code>.</p>
   <p>If nobody is human (<code>human = −1</code>), every player takes the difficulty factor.</p>
+  <p class="why"><strong>Why.</strong> The test is <code>p.t === this.human</code>. With <code>human = −1</code> no team matches, so both sides use the difficulty factor. That is the watch-only path. Source: <code>Game.vmax</code> in <code>src/sim/game.js</code>.</p>
   <p>Let <math><mi>d</mi><mo>=</mo><mo>‖</mo><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>−</mo><mi>x</mi><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>−</mo><mi>z</mi><mo>)</mo><mo>‖</mo></math> be the distance to the current target, measured before a human stick rewrite.</p>
+  <p class="why"><strong>Why.</strong> Distance to the stored target is the arrival measure for the AI speed cap and for the later stop test. Measuring it before the stick rewrite is what the code does in <code>Game.movePlayers</code>; section 12 records the one-frame stall that follows. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>AI speed, used when the player has no stick input:</p>
   <div class="eq">
     <math display="block">
@@ -176,6 +204,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The AI asks for a preferred speed <math><msub><mi>s</mi><mi>p</mi></msub></math>, but the body still cannot exceed <math><msub><mi>v</mi><mi>max</mi></msub></math>. The third term, 3.2·d, is a chosen arrival brake: as the player nears the target, allowed speed falls in proportion to remaining distance, so the body eases in at the spot. At 1&nbsp;m remaining the brake allows 3.2&nbsp;m/s; at 2&nbsp;m it allows 6.4&nbsp;m/s, which is already above typical caps. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Human stick, used when <code>p.input</code> is set. The stick vector is already normalised in <code>Game.control</code> (see section 4). Sprint needs stamina above 0.28.</p>
   <div class="eq">
     <math display="block">
@@ -189,6 +218,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> A driving stick writes a target 4&nbsp;m ahead along the stick so the same seek-and-accelerate step used by the AI can follow the human. The 4&nbsp;m offset is a chosen game constant: far enough that the 3.2·d brake stays above the cap (3.2·4 = 12.8&nbsp;m/s), close enough that the target stays on the court for ordinary stick play. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -204,6 +234,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Sprint is the human’s way to reach the speed cap. A non-sprint stick jogs at 72% of that cap, which leaves a burst for closeouts and fast breaks. The 0.28 stamina gate and the 0.72 jog factor are chosen game constants. Stamina floors at 0.35, so a fully tired player can still sprint; the 0.28 gate sits below that floor. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Wanted velocity uses the post-stick direction, but the stop test still uses the pre-stick distance <math><mi>d</mi></math>:</p>
   <div class="eq">
     <math display="block">
@@ -223,6 +254,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Wanted velocity is the speed <math><mi>s</mi></math> along the unit vector toward the (possibly rewritten) target. That is the seek law the acceleration step then chases. The 0.02&nbsp;m stop test is a chosen arrival deadzone so a player already on the target asks for zero velocity and holds still. Because the test uses the pre-stick <math><mi>d</mi></math>, a human who was standing on the old target can request zero for one tick even after the stick writes a new 4&nbsp;m target. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Acceleration is capped at 14&nbsp;m/s². If <math><mo>‖</mo><mi>w</mi><mo>−</mo><mi>v</mi><mo>‖</mo><mo>&gt;</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></math>:</p>
   <div class="eq">
     <math display="block">
@@ -240,6 +272,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Velocity is not snapped to the wanted vector. It walks toward <math><mi>w</mi></math> by at most 14·Δt each tick, which is a 14&nbsp;m/s² acceleration cap. That gives the bodies inertia: a cut or a stop takes a few frames. The 14&nbsp;m/s² figure and the 10⁻⁶ skip (to avoid dividing by a near-zero error) are chosen game constants. From a standstill, reaching about 5.4&nbsp;m/s takes roughly 5.4/14 ≈ 0.39&nbsp;s. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Then the body integrates and clamps to a 0.3&nbsp;m inset:</p>
   <div class="eq">
     <math display="block">
@@ -248,6 +281,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Lengthwise position is Euler-integrated from <math><msub><mi>v</mi><mi>x</mi></msub></math>, then clamped to a 0.3&nbsp;m inset from each baseline. The 0.3&nbsp;m inset is a chosen game constant that keeps the body centre inside the painted court. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -255,7 +289,9 @@
       </mrow>
     </math>
   </div>
-  <p>Stamina, heading, jump, and pair separation run after this step. They are collected in section 9.</p>
+  <p class="why"><strong>Why.</strong> Widthwise position is Euler-integrated from <math><msub><mi>v</mi><mi>z</mi></msub></math>, then clamped to the same 0.3&nbsp;m inset from each sideline. Out-of-bounds for a ball handler is a separate test in <code>checkBounds</code> at 0.05&nbsp;m from the line. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
+  <p>Stamina, heading, jump, and pair separation run after this step. They are collected in section 10.</p>
+  <p class="why"><strong>Why.</strong> The motion step first updates planar velocity and position, then stamina and heading from the new speed. Pair separation runs after every player has moved, so two bodies that arrived on top of each other are pushed apart in the same tick. Jump height is integrated in <code>tickPlayers</code>, which runs on dead balls as well. Source: <code>Game.movePlayers</code> and <code>Game.tickPlayers</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="choose">3. How each of the ten chooses <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo></math> and <math><msub><mi>s</mi><mi>p</mi></msub></math></h2>
   <p class="src">Source: <code>AI.think</code> in <code>src/sim/ai.js</code>. Runs every play tick, before <code>movePlayers</code>.</p>
@@ -272,6 +308,7 @@
     </li>
     <li>After an AI target, spread from teammates closer than 2.1&nbsp;m, then clamp the target to a 0.8&nbsp;m court inset.</li>
   </ol>
+  <p class="why"><strong>Why.</strong> The human body must follow the stick every tick, so it skips the AI rethink and the spread. Everyone else keeps the last target until the rethink clock expires, which stops the ten AI brains from rewriting spots 60 times a second. The decrement is the same 1/60&nbsp;s tick. The reset 0.22+0.16·U is a chosen game constant: rethinks land between 0.22&nbsp;s and just under 0.38&nbsp;s, with the seeded RNG staggering the ten clocks. The three-way split (on-ball, off-ball offense, defense) is how possession decides the target rule. A null owner covers both a loose ball and a shot in flight. Source: <code>AI.think</code> in <code>src/sim/ai.js</code>. In the current code the clock is decremented for every player, including the human, before the human branch returns; the human still ignores τ.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -290,6 +327,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> After a target is chosen, nearby teammates push that target away so two AI players do not occupy the same floor spot. The push uses current body positions, not targets, and only teammates. The 2.1&nbsp;m radius, the 0.05&nbsp;m skip for coincident bodies, and the 1.4&nbsp;m push length are chosen game constants. A teammate 1&nbsp;m away adds a 1.4&nbsp;m offset to the target, which opens a lane while keeping the player near the original spot. The human-controlled player skips this step. Source: <code>spread</code> in <code>src/sim/ai.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -303,7 +341,9 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Spread can push a target toward the line, so the target is clamped to a 0.8&nbsp;m inset. That inset is a chosen game constant, wider than the 0.3&nbsp;m body clamp, so AI players aim inside the court. Source: <code>spread</code> in <code>src/sim/ai.js</code>.</p>
   <p>Each player starts with <math><mi>τ</mi></math> drawn as <code>rnd() * 0.3</code>, so the ten rethink clocks are staggered.</p>
+  <p class="why"><strong>Why.</strong> If every clock started at zero, all ten AI players would rethink on the same tick. Drawing τ uniformly from [0, 0.3) at spawn staggers the first rethinks. The 0.3&nbsp;s span is a chosen game constant. Source: <code>makePlayer</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="human">4. Human-controlled player</h2>
   <p class="src">Source: <code>Game.control</code> and <code>Game.movePlayers</code> in <code>src/sim/game.js</code>; <code>humanMove</code> and <code>bestSwitch</code> in <code>src/sim/ai.js</code>.</p>
@@ -320,12 +360,15 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Keyboard and stick input can exceed length 1 on a diagonal, so the code divides by max(1, μ) and never scales a short stick up. The 0.15 deadzone is a chosen game constant that treats a resting stick or a light brush as idle, so the player stands or uses the idle chase. Source: <code>Game.control</code> in <code>src/sim/game.js</code>.</p>
   <p>During play, a driving stick writes <code>p.input</code>. <code>movePlayers</code> then aims 4&nbsp;m along that unit vector and uses the human speed rule from section 2. An idle stick leaves <code>p.input</code> null, so <code>humanMove</code> sets the target:</p>
   <ul>
     <li>If the ball is loose and <math><mo>‖</mo><mi>p</mi><mo>−</mo><mtext>ball</mtext><mo>‖</mo><mo>&lt;</mo><mn>4</mn></math>: target = ball, <math><msub><mi>s</mi><mi>p</mi></msub><mo>=</mo><mn>6.2</mn></math>.</li>
     <li>Otherwise: stay put, <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo><mo>=</mo><mo>(</mo><mi>x</mi><mo>,</mo><mi>z</mi><mo>)</mo></math>, <math><msub><mi>s</mi><mi>p</mi></msub><mo>=</mo><mn>2</mn></math>.</li>
   </ul>
+  <p class="why"><strong>Why.</strong> With no stick, the controlled player should not run an AI offense or defense route. The one exception is a nearby loose ball: if the ball has no owner and is within 4&nbsp;m, the body chases it at preferred speed 6.2 so a rebound or deflection is not ignored. Otherwise the target is the player’s own position and preferred speed 2, which with the 0.02&nbsp;m stop test asks for zero wanted velocity. The 4&nbsp;m radius and the 6.2 and 2 speeds are chosen game constants. Source: <code>humanMove</code> in <code>src/sim/ai.js</code>.</p>
   <p>The human idle rule is the only human chase. The computer loose-ball rule in section 8 does not run for the controlled player.</p>
+  <p class="why"><strong>Why.</strong> <code>AI.think</code> returns after <code>humanMove</code>, so <code>chaseLoose</code> never overwrites the controlled player. A human who wants a far loose ball must drive the stick; the idle chase only covers a ball already within 4&nbsp;m. Source: <code>AI.think</code> and <code>humanMove</code> in <code>src/sim/ai.js</code>.</p>
   <p>Control snaps to a ball-owning teammate when no shot is in the air:</p>
   <div class="eq">
     <math display="block">
@@ -334,6 +377,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> When a teammate catches the ball, the human should be holding that ball handler, so control follows the owner. The <code>!this.shot</code> guard keeps control from jumping during a shot that has already left the hand. Source: <code>Game.control</code> in <code>src/sim/game.js</code>.</p>
   <p>Automatic switch, when enabled, runs only if an opponent owns the ball and the player did not tap a teammate. Let <math><mi>n</mi></math> be the teammate nearest the owner and <math><mi>c</mi></math> the current controlled player:</p>
   <div class="eq">
     <math display="block">
@@ -347,6 +391,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> On defense the human should usually hold the player closest to the ball. The 1.4&nbsp;m margin is a chosen game constant that stops control from flickering when two teammates are almost equally close: the nearest player must be more than 1.4&nbsp;m closer than the current one before the switch fires. A tap on a teammate (<code>i.to</code>) blocks auto-switch for that tick so a manual choice is not immediately undone. Source: <code>Game.control</code> in <code>src/sim/game.js</code>; nearest teammate from <code>bestSwitch</code> in <code>src/sim/ai.js</code>.</p>
 
   <h2 id="onball">5. On-ball computer player</h2>
   <p class="src">Source: <code>onBall</code>, <code>nearestOpp</code>, and <code>bestPass</code> in <code>src/sim/ai.js</code>.</p>
@@ -360,6 +405,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> If the on-ball rethink keeps the ball, the handler should advance. Adding 3.4&nbsp;m in the attack direction is a chosen lookahead: each rethink aims a few metres toward the hoop, so the drive is a sequence of short advances. The 1&nbsp;m inset keeps the target off the baseline. Source: <code>onBall</code> in <code>src/sim/ai.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -369,6 +415,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Multiplying current <math><mi>z</mi></math> by 0.82 pulls the drive back toward the midline each rethink, so a handler who has drifted wide works back toward the middle. The 0.82 factor and the 1&nbsp;m inset are chosen game constants. Source: <code>onBall</code> in <code>src/sim/ai.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -384,6 +431,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> A closely guarded handler slows the dribble; an open handler attacks at a higher preferred speed. The 1.5&nbsp;m pressure radius and the 4.4 / 6.1&nbsp;m/s speeds are chosen game constants. Preferred speed is still capped later by <math><msub><mi>v</mi><mi>max</mi></msub></math> and the arrival brake. Source: <code>onBall</code> and <code>nearestOpp</code> in <code>src/sim/ai.js</code>.</p>
   <p>When a pass is chosen, each teammate <math><mi>q</mi></math> is scored with openness <math><mi>π</mi><mo>(</mo><mi>q</mi><mo>)</mo></math> equal to the distance from <math><mi>q</mi></math> to the nearest opponent:</p>
   <div class="eq">
     <math display="block">
@@ -398,7 +446,9 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The pass goes to the teammate with the highest score. Openness is weighted 0.7 so a clear receiver is preferred. The 0.08 term rewards a teammate who is already farther toward the attack hoop, which favours a pass ahead of the ball. The 0.3·U term is seeded noise so repeated spacing can pick different receivers. All three weights are chosen game constants. Source: <code>bestPass</code> in <code>src/sim/ai.js</code>.</p>
   <p>The highest score receives the pass. After the target is written, teammate spread from section 3 still runs.</p>
+  <p class="why"><strong>Why.</strong> A pass returns from <code>onBall</code> without writing a new dribble target, but <code>AI.think</code> still calls <code>spread</code> after the role function. The previous target may therefore be nudged even on a pass tick. Source: <code>AI.think</code> and <code>onBall</code> in <code>src/sim/ai.js</code>.</p>
 
   <h2 id="offball">6. Off-ball offense by roster index</h2>
   <p class="src">Source: <code>OFFENSE_SPOTS</code> and <code>offense</code> in <code>src/sim/ai.js</code>.</p>
@@ -410,6 +460,7 @@
     <tr><td>3</td><td>PF</td><td>0.22</td><td>−0.55</td></tr>
     <tr><td>4</td><td>C</td><td>0.18</td><td>0.55</td></tr>
   </table>
+  <p class="why"><strong>Why.</strong> Off-ball offense holds a five-spot set keyed by roster index, so the same five roles always occupy the same shape. The (α, β) pairs are chosen game constants: PG at the top (β = 0), wings wide (β = ±0.82) and deeper (α = 0.62), bigs nearer the hoop (α = 0.22 and 0.18) on opposite blocks (β = ±0.55). Source: <code>OFFENSE_SPOTS</code> in <code>src/sim/ai.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -422,6 +473,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Depth is measured back from the attack hoop. The expression 8.5 − 10α maps α = 0 to 8.5&nbsp;m from the hoop and α = 1 to 1.5&nbsp;m short of the hoop, so a larger α stands closer to the basket. The 8.5 and 10 figures are chosen game constants that place this roster’s α values in the half-court set listed below. Source: <code>offense</code> in <code>src/sim/ai.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -435,6 +487,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Width is β scaled by 8.2&nbsp;m, a chosen game constant a little wider than the 7.62&nbsp;m half-width, so the wing spots sit near the sideline before the later 0.8&nbsp;m target clamp. Preferred speed 4.8&nbsp;m/s is a chosen jog for filling a spot, slower than an on-ball drive. Source: <code>offense</code> in <code>src/sim/ai.js</code>.</p>
   <p>If a teammate owns the ball at <math><mo>(</mo><msub><mi>x</mi><mi>o</mi></msub><mo>,</mo><msub><mi>z</mi><mi>o</mi></msub><mo>)</mo></math>:</p>
   <div class="eq">
     <math display="block">
@@ -453,6 +506,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The set is not frozen in place. A 4% pull in <math><mi>x</mi></math> and a 5% pull in <math><mi>z</mi></math> toward the ball owner slides the spot slightly with the handler, so the offense follows the ball and still keeps the role shape. Those two blend weights are chosen game constants. Source: <code>offense</code> in <code>src/sim/ai.js</code>.</p>
   <p>Right-hoop numeric bases, before the owner blend and before spread. Left-hoop <math><mi>x</mi></math> values flip sign; <math><mi>z</mi></math> stays the same.</p>
   <table>
     <tr><th>Role</th><th>Right hoop <math><mo>(</mo><msub><mi>t</mi><mi>x</mi></msub><mo>,</mo><msub><mi>t</mi><mi>z</mi></msub><mo>)</mo></math></th><th>Left hoop <math><mi>x</mi></math></th></tr>
@@ -462,11 +516,14 @@
     <tr><td>PF</td><td>(6.4254, −4.510)</td><td>−6.4254</td></tr>
     <tr><td>C</td><td>(6.0254, 4.510)</td><td>−6.0254</td></tr>
   </table>
+  <p class="why"><strong>Why.</strong> These numbers are the offense formulas evaluated at the right hoop <math><mi>x</mi><mo>=</mo><mn>12.7254</mn></math> with the table’s α and β, before the owner blend and before spread. They exist so a reader can check the set on the floor: PG near the top, wings deep and wide, bigs closer to the paint. Left-hoop <math><mi>x</mi></math> flips with attack direction; width stays the same. Source: <code>offense</code> and <code>OFFENSE_SPOTS</code> in <code>src/sim/ai.js</code>, hoop from <code>hoopX</code> in <code>src/sim/court.js</code>.</p>
   <p>If the ball is loose, <code>offense</code> still writes the spot, then <code>chaseLoose</code> overwrites target and speed with the loose-ball rule.</p>
+  <p class="why"><strong>Why.</strong> <code>offense</code> always writes the role spot first. When <code>owner</code> is null it then calls <code>chaseLoose</code>, which replaces that target. The overwrite is why a loose ball during an offensive possession becomes a chase, not a hold of the set. Source: <code>offense</code> in <code>src/sim/ai.js</code>.</p>
 
   <h2 id="defense">7. Defense by roster index</h2>
   <p class="src">Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
   <p>Player <math><mo>(</mo><mi>t</mi><mo>,</mo><mi>i</mi><mo>)</mo></math> marks opponent <math><mo>(</mo><mn>1</mn><mo>−</mo><mi>t</mi><mo>,</mo><mi>i</mi><mo>)</mo></math>. PG marks PG, SG marks SG, and so on. Marks do not swap. The defended hoop is the opponent’s attack hoop, <math><msub><mi>x</mi><mrow><mi>h</mi><mo>,</mo><mtext>def</mtext></mrow></msub><mo>=</mo><msub><mi>x</mi><mi>h</mi></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>t</mi><mo>)</mo></math>.</p>
+  <p class="why"><strong>Why.</strong> Man-to-man by roster index is the whole defensive assignment: no help rotation of marks, no switch of men. Using the opponent’s attack hoop as the defended hoop puts “ball-side help” between the mark and the basket the offense is attacking. Source: <code>defense</code> in <code>src/sim/ai.js</code>; hoop from <code>Game.hoop(1 - p.t)</code> in <code>src/sim/game.js</code>.</p>
   <p>Default help position, with <math><mi>sign</mi><mo>(</mo><mn>0</mn><mo>)</mo><mo>=</mo><mo>+</mo><mn>1</mn></math>:</p>
   <div class="eq">
     <math display="block">
@@ -480,6 +537,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The defender stands 22% of the way from the mark toward the defended hoop, so the body is on the basket side of the man without sitting on the rim. The 0.22 blend is a chosen game constant. Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -495,6 +553,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Off-ball width tracks 92% of the mark’s <math><mi>z</mi></math> and then adds 0.55&nbsp;m toward the sideline the mark is on. That shade keeps the defender slightly outside the man. <code>Math.sign(mark.z || 1)</code> treats a mark exactly on the midline as positive, so the offset is never zero from a zero sign. Preferred speed 5.2&nbsp;m/s is a chosen closeout jog. These three numbers are chosen game constants. Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
   <p>If the mark owns the ball:</p>
   <div class="eq">
     <math display="block">
@@ -516,12 +575,16 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> On-ball defense uses the same 0.22 hoop-side blend in <math><mi>x</mi></math>, and matches the owner’s <math><mi>z</mi></math> exactly so the defender stays in front of the dribble. Preferred speed rises to 6.3&nbsp;m/s, a chosen on-ball pressure speed. Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
   <p>A steal is attempted when distance to the owner is below 1.0 and <math><mi>U</mi><mo>&lt;</mo><mn>0.08</mn></math>. That on-ball branch returns immediately, so the shot-jump test below does not run on the same rethink.</p>
+  <p class="why"><strong>Why.</strong> The on-ball defender pokes only when already within 1.0&nbsp;m, and even then only on 8% of rethinks, so steals stay occasional. Both the 1.0&nbsp;m reach and the 0.08 chance are chosen game constants. The early return ends this rethink before the shot-jump test. Steal success, if attempted, is decided later in <code>Game.trySteal</code> with ratings; this inequality decides whether the attempt happens. Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
   <p>If the ball is loose, the default mark is overwritten by the chase rule. If a shot is in the air and distance to the ball is below 2.2&nbsp;m, the defender jumps. A shot in the air is also a loose ball, so chase runs first and the jump test can still fire.</p>
+  <p class="why"><strong>Why.</strong> A loose ball is more urgent than holding a mark, so <code>chaseLoose</code> replaces the help target. The 2.2&nbsp;m jump radius is a chosen contest distance: a nearby defender leaves the floor while the shot is live. Because a shot clears <code>owner</code>, chase runs first; the jump test is after that and can still call <code>Game.jump</code>. Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
 
   <h2 id="loose">8. Loose-ball rule</h2>
   <p class="src">Source: <code>chaseLoose</code> in <code>src/sim/ai.js</code>; <code>path</code> in <code>src/sim/ball.js</code>.</p>
   <p><code>path(ball, 1.6, 5)</code> copies the ball, steps the same integrator for <math><mo>round</mo><mo>(</mo><mn>1.6</mn><mo>×</mo><mn>60</mn><mo>)</mo><mo>=</mo><mn>96</mn></math> ticks, and records a sample every 5 ticks. Landing is the first sample with <math><mi>y</mi><mo>&lt;</mo><mn>1.4</mn></math>. If none of those samples is that low, landing is the current ball position.</p>
+  <p class="why"><strong>Why.</strong> Chasers run to the predicted catchable landing of the live ball. Predicting 1.6&nbsp;s ahead with the live integrator includes bounce, drag, and rim or board hits. Sampling every 5 ticks is a chosen cost cut. The 1.4&nbsp;m height gate is a chosen “low enough to gather” threshold. If the ball stays high for the whole window, the fallback is the current ball, so the chase still has a target. Source: <code>chaseLoose</code> in <code>src/sim/ai.js</code>; <code>path</code> in <code>src/sim/ball.js</code>.</p>
   <p>Teammates are sorted by distance to that landing. The first and second nearest chase:</p>
   <div class="eq">
     <math display="block">
@@ -536,6 +599,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Sending the two nearest teammates at the landing gives a primary rebounder and a second body, while the other three keep spacing. Preferred speed 6.6&nbsp;m/s is a chosen chase sprint, faster than ordinary defense. Source: <code>chaseLoose</code> in <code>src/sim/ai.js</code>.</p>
   <p>The other three hold a short step toward the landing:</p>
   <div class="eq">
     <math display="block">
@@ -553,11 +617,14 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The other three hold a short trail. A 15% step toward the landing and preferred speed 3.4&nbsp;m/s keep them drifting with the play and leave floor for the two chasers. Both numbers are chosen game constants. Source: <code>chaseLoose</code> in <code>src/sim/ai.js</code>.</p>
   <p>A chaser jumps if distance to the landing is below 1.3&nbsp;m and the live ball height is above 1.5&nbsp;m. The human uses this computer chase only when not controlling that body. The controlled human uses the idle-stick rule in section 4.</p>
+  <p class="why"><strong>Why.</strong> Once a chaser is already near the predicted landing and the live ball is still above 1.5&nbsp;m, a jump is the rebound contest. The 1.3&nbsp;m and 1.5&nbsp;m gates are chosen game constants. The human skip is the early return in <code>AI.think</code>. Source: <code>chaseLoose</code> in <code>src/sim/ai.js</code>; jump itself is <code>Game.jump</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="dead">9. Dead-ball placement</h2>
   <p class="src">Source: <code>Game.step</code>, <code>placeTipoff</code>, <code>startInbound</code>, and <code>startFreeThrows</code> in <code>src/sim/game.js</code>.</p>
   <p><code>movePlayers</code> does not run while the state is tip-off, dead, quarter, inbound, or free throw. Jump integration in <code>tickPlayers</code> still runs, which is how the tip-off jump happens.</p>
+  <p class="why"><strong>Why.</strong> Dead-ball states place bodies by rule, so the shared motion step is skipped. Vertical jump still integrates, which is required for the two centres to leave the floor at the tip. Source: <code>Game.step</code> and <code>Game.tickPlayers</code> in <code>src/sim/game.js</code>.</p>
 
   <h3>Tip-off</h3>
   <p>Home uses <math><mi>d</mi><mo>=</mo><mo>−</mo><mn>1</mn></math> and Away uses <math><mi>d</mi><mo>=</mo><mo>+</mo><mn>1</mn></math>. These placement signs are independent of the attack directions.</p>
@@ -569,10 +636,13 @@
     <tr><td>3</td><td>PF</td><td>(−6.2 d, −5.4)</td></tr>
     <tr><td>4</td><td>C</td><td>(−6.2 d, 5.4)</td></tr>
   </table>
+  <p class="why"><strong>Why.</strong> Tip-off needs a jump-ball picture: the two point guards near the circle, wings wider, bigs deeper, and the two centres on opposite sides of the midcourt jump. The metre spots (−1.1, 0), (−3.4, ±3.2), and (−6.2, ±5.4) are chosen game constants. Home’s placement sign is −1 and Away’s is +1, which puts Home on the negative-<math><mi>x</mi></math> side of centre even though Home attacks +<math><mi>x</mi></math> in the first half. Source: <code>placeTipoff</code> in <code>src/sim/game.js</code>.</p>
   <p>Velocity is zeroed. Heading is 0 if <math><mi>d</mi><mo>&gt;</mo><mn>0</mn></math>, otherwise <math><mi>π</mi></math>. The two centres jump after 0.55&nbsp;s.</p>
+  <p class="why"><strong>Why.</strong> Zero velocity starts the tip from rest. Heading 0 faces +<math><mi>x</mi></math> and heading π faces −<math><mi>x</mi></math>, so each side faces the other. The 0.55&nbsp;s delay is a chosen beat before <code>Game.jump</code> is called on both centres. Source: <code>placeTipoff</code> and <code>stepTipoff</code> in <code>src/sim/game.js</code>.</p>
 
   <h3>Inbound</h3>
   <p>The ball is inbounded at <math><mo>(</mo><msub><mi>x</mi><mi>b</mi></msub><mo>,</mo><msub><mi>z</mi><mi>b</mi></msub><mo>)</mo></math>. Inward sign <math><mi>σ</mi><mo>=</mo><mo>+</mo><mn>1</mn></math> if <math><msub><mi>x</mi><mi>b</mi></msub><mo>&lt;</mo><mn>0</mn></math>, else <math><mi>σ</mi><mo>=</mo><mo>−</mo><mn>1</mn></math>. The taker is always roster index 0, placed at the inbound spot.</p>
+  <p class="why"><strong>Why.</strong> An inbound needs a taker on the line and everyone else on the court. Roster index 0 is always the inbounder. The inward sign points from the nearer baseline toward centre, so the other players step onto the floor. Source: <code>startInbound</code> in <code>src/sim/game.js</code>.</p>
   <p>Teammates <math><mi>i</mi><mo>=</mo><mn>1</mn><mo>…</mo><mn>4</mn></math>:</p>
   <div class="eq">
     <math display="block">
@@ -593,7 +663,9 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Teammates line up inland from the inbound spot, starting 5.2&nbsp;m in and stepping 1.3&nbsp;m farther for each later index, so they are available as pass targets beside the taker. The 1.2&nbsp;m clamp keeps them off the line. These distances are chosen game constants. Source: <code>startInbound</code> in <code>src/sim/game.js</code>.</p>
   <p><math><mi>z</mi></math> comes from <math><mo>(</mo><mo>−</mo><mn>6.2</mn><mo>,</mo><mn>6.2</mn><mo>,</mo><mo>−</mo><mn>2.4</mn><mo>,</mo><mn>2.4</mn><mo>)</mo></math> and is then clamped to <math><mo>[</mo><mo>−</mo><msub><mi>H</mi><mi>W</mi></msub><mo>+</mo><mn>1.2</mn><mo>,</mo><msub><mi>H</mi><mi>W</mi></msub><mo>−</mo><mn>1.2</mn><mo>]</mo></math>.</p>
+  <p class="why"><strong>Why.</strong> The four inbound teammates take fixed widths: two wide, then two nearer the middle. The ±6.2 and ±2.4 values are chosen game constants, then clamped to the same 1.2&nbsp;m inset so a sideline inbound keeps every teammate on the floor. Source: <code>startInbound</code> in <code>src/sim/game.js</code>.</p>
   <p>Defenders <math><mi>i</mi><mo>=</mo><mn>0</mn><mo>…</mo><mn>4</mn></math>:</p>
   <div class="eq">
     <math display="block">
@@ -614,6 +686,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Defenders stand a little farther inland than the inbound teammates, starting at 6.8&nbsp;m and stepping 0.9&nbsp;m, so they sit between the inbound set and the basket they are protecting. The 6.8&nbsp;m, 0.9&nbsp;m, and 1.2&nbsp;m figures are chosen game constants. Source: <code>startInbound</code> in <code>src/sim/game.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -630,6 +703,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Width <math><mo>(</mo><mi>i</mi><mo>−</mo><mn>2</mn><mo>)</mo><mo>·</mo><mn>2.8</mn></math> spreads the five defenders across the floor at −5.6, −2.8, 0, 2.8, and 5.6&nbsp;m, then clamps to the 1.2&nbsp;m inset. The 2.8&nbsp;m spacing and 1.2&nbsp;m inset are chosen game constants. Source: <code>startInbound</code> in <code>src/sim/game.js</code>.</p>
 
   <h3>Free throw</h3>
   <p>Only the shooter is placed:</p>
@@ -651,11 +725,14 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> The NBA free-throw line is 19&nbsp;ft from the baseline, centred on the width. Placing the shooter there is the regulation spot for the attempt. The 19&nbsp;ft figure is <code>FT_FROM_BASELINE</code> in <code>src/sim/court.js</code>; the placement itself is in <code>startFreeThrows</code> in <code>src/sim/game.js</code>. The numeric 8.5344 is 14.3256 − 5.7912.</p>
   <p>The other nine players keep the positions they had when the whistle blew.</p>
+  <p class="why"><strong>Why.</strong> <code>startFreeThrows</code> writes only the shooter’s <math><mi>x</mi></math>, <math><mi>z</mi></math>, and zero velocity. There is no lane-alignment step for the other nine, so they remain where play stopped. Source: <code>startFreeThrows</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="body">10. Collision, stamina, heading, jump, court clamp</h2>
   <p class="src">Source: <code>Game.movePlayers</code>, <code>Game.tickPlayers</code>, and <code>Game.jump</code> in <code>src/sim/game.js</code>; <code>wrap</code> in <code>src/sim/rng.js</code>.</p>
   <p>Court clamp after integration is the 0.3&nbsp;m inset in section 2. Pair separation does not clamp again.</p>
+  <p class="why"><strong>Why.</strong> The body clamp is part of the integration step. Pair separation can still nudge a body slightly after that clamp, and the code leaves that second position as written. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Stamina uses speed after the velocity update, <math><mtext>spd</mtext><mo>=</mo><mo>‖</mo><mi>v</mi><mo>‖</mo></math>:</p>
   <div class="eq">
     <math display="block">
@@ -684,6 +761,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Stamina is the fatigue meter that later scales <math><msub><mi>v</mi><mi>max</mi></msub></math>. Fast running above 6.2&nbsp;m/s drains it quickly (0.035 per second), a jog above 3.4&nbsp;m/s drains it slowly (0.012 per second), and slower movement recovers it (0.02 per second). The floor 0.35 keeps a tired player from stopping; the cap 1 is full freshness. All five numbers are chosen game constants. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Heading turns toward velocity when moving, otherwise it holds. The shortest signed difference uses <code>wrap</code>, and the turn rate is at most 9&nbsp;rad/s:</p>
   <div class="eq">
     <math display="block">
@@ -700,6 +778,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Heading is the facing used by the view and by the held-ball offset. When the body is moving faster than 0.4&nbsp;m/s, facing should follow velocity. Below that chosen threshold the current heading is kept, so a standing player holds facing through leftover jitter. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -721,6 +800,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Facing turns toward the wanted angle over several ticks. <code>wrap</code> reduces the difference to (−π, π], so the body turns the short way. The clamp to ±9·Δt is a chosen 9&nbsp;rad/s turn-rate cap, about 1.5 turns per second, which keeps a cut turning across frames. The outer <code>wrap</code> keeps heading in range after the step. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>; <code>wrap</code> in <code>src/sim/rng.js</code>.</p>
   <p>Jump starts only if the player is not already jumping and <math><mi>y</mi><mo>≤</mo><mn>0.02</mn></math>. Rebound rating <math><msub><mi>R</mi><mi>p</mi></msub></math> sets the launch speed. Vertical motion is integrated in <code>tickPlayers</code>, including on dead balls:</p>
   <div class="eq">
     <math display="block">
@@ -734,6 +814,7 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> A jump is a vertical launch, not a change of floor target. The 0.02&nbsp;m gate is a chosen “already on the floor” test. Launch speed 4.6&nbsp;m/s at rebound rating 60, plus 0.012&nbsp;m/s per rating point, is a chosen game mapping so a better rebounder leaves the floor faster and therefore higher. Source: <code>Game.jump</code> in <code>src/sim/game.js</code>.</p>
   <div class="eq">
     <math display="block">
       <mrow>
@@ -752,7 +833,9 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Once airborne, vertical speed falls by 18&nbsp;m/s² each tick and height integrates that speed. The 18&nbsp;m/s² figure is a chosen game gravity, heavier than 9.81, so jumps are shorter and snappier than real free fall. With launch near 4.6&nbsp;m/s, hang time is about 2·4.6/18 ≈ 0.51&nbsp;s. This integrator runs in <code>tickPlayers</code> even when <code>movePlayers</code> is idle. Source: <code>Game.tickPlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>Landing sets <math><mi>y</mi><mo>=</mo><mn>0</mn></math>, <math><msub><mi>v</mi><mi>y</mi></msub><mo>=</mo><mn>0</mn></math>, and clears the jump flag.</p>
+  <p class="why"><strong>Why.</strong> When height crosses zero the body is put back on the floor and the jump flag is cleared so a new jump can start. There is no bounce. Source: <code>Game.tickPlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>After every player has moved, each pair with distance <math><mi>ℓ</mi></math> is pushed apart if <math><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup><mo>&lt;</mo><mi>ℓ</mi><mo>&lt;</mo><mn>1.28</mn></math>:</p>
   <div class="eq">
     <math display="block">
@@ -767,7 +850,9 @@
       </mrow>
     </math>
   </div>
+  <p class="why"><strong>Why.</strong> Two bodies closer than 1.28&nbsp;m overlap as standing players, so the pair is separated. The factor (1.28 − ℓ)/ℓ grows as they get closer; multiplying by the chosen 0.62 gain applies most of the correction in one tick without a hard teleport to 1.28&nbsp;m. The 10⁻⁴ floor skips coincident points so the divide is safe. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
   <p>With <math><mi>Δ</mi><mo>=</mo><mi>q</mi><mo>−</mo><mi>p</mi></math>, the code does <math><mi>p</mi><mo>←</mo><mi>p</mi><mo>−</mo><mi>k</mi><mi>Δ</mi></math> and <math><mi>q</mi><mo>←</mo><mi>q</mi><mo>+</mo><mi>k</mi><mi>Δ</mi></math>.</p>
+  <p class="why"><strong>Why.</strong> Each body takes half of the pair correction along the line between them: <math><mi>p</mi></math> moves opposite <math><mi>Δ</mi></math> and <math><mi>q</mi></math> moves along <math><mi>Δ</mi></math>. The displacement of each is <math><mi>k</mi><mi>ℓ</mi><mo>=</mo><mn>0.62</mn><mo>(</mo><mn>1.28</mn><mo>−</mo><mi>ℓ</mi><mo>)</mo></math>, so together they recover 1.24 times the overlap in one tick. Velocity is not changed by this push. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="limits">11. Limits</h2>
   <ul class="plain">
@@ -776,19 +861,38 @@
     <li>Shot, steal, catch, block, and pass are separate from the movement step. A rethink may shoot or pass instead of writing a new dribble target. Catch and block live in <code>handleBall</code>, after movement.</li>
     <li>Bench players do not move until they enter the on-court five.</li>
   </ul>
+  <p class="why"><strong>Why.</strong> These limits bound the movement model. Spots and marks are index rules, not a playbook. Ball actions can interrupt a rethink, but they are not part of the seek step. Bench bodies are absent from <code>game.all</code>, so none of the formulas above run on them. Source: <code>offense</code> and <code>defense</code> in <code>src/sim/ai.js</code>; <code>Game.step</code>, <code>handleBall</code>, and <code>subTired</code> in <code>src/sim/game.js</code>.</p>
 
   <h2 id="diffs">12. Code notes versus a simplified write-up</h2>
   <p>The formulas above follow the current source. These details are easy to miss if the motion step is summarised too tightly:</p>
   <ul class="plain">
-    <li>The stick is idle unless <math><mi>μ</mi><mo>&gt;</mo><mn>0.15</mn></math>.</li>
-    <li><code>movePlayers</code> measures <math><mi>d</mi></math> before rewriting the human target. Wanted velocity is zero when that old distance is ≤ 0.02, even if the stick has just set a new 4&nbsp;m target. After an idle frame the stored target is the player’s own position, so the first driving tick can stall for one frame.</li>
-    <li>The human-controlled player skips teammate spread.</li>
-    <li>On-ball defense returns before the shot-jump test.</li>
-    <li>A shot in the air is a loose ball, so chase overwrites the defensive mark, then the jump test may still run.</li>
-    <li>Inbound teammate and defender <math><mi>z</mi></math> values are clamped to the 1.2&nbsp;m inset.</li>
-    <li>Free-throw placement moves only the shooter.</li>
-    <li>Jump gravity is 18&nbsp;m/s², integrated every tick, including when <code>movePlayers</code> is idle.</li>
-    <li>Right-hoop offense <math><mi>x</mi></math> values from the court constants are 8.4254, 10.4254, 6.4254, and 6.0254. A three-decimal rounding of those spots is 8.425, 10.425, 6.425, and 6.025.</li>
+    <li>The stick is idle unless <math><mi>μ</mi><mo>&gt;</mo><mn>0.15</mn></math>.
+      <p class="why"><strong>Why.</strong> The 0.15 deadzone is the same chosen threshold as section 4. Below it, <code>p.input</code> is null and <code>humanMove</code> owns the target. Source: <code>Game.control</code> in <code>src/sim/game.js</code>.</p>
+    </li>
+    <li><code>movePlayers</code> measures <math><mi>d</mi></math> before rewriting the human target. Wanted velocity is zero when that old distance is ≤ 0.02, even if the stick has just set a new 4&nbsp;m target. After an idle frame the stored target is the player’s own position, so the first driving tick can stall for one frame.
+      <p class="why"><strong>Why.</strong> This is the order of operations in <code>Game.movePlayers</code>: measure <math><mi>d</mi></math>, then maybe rewrite the target, then test the old <math><mi>d</mi></math> for the stop. The 0.02&nbsp;m deadzone and the 4&nbsp;m stick offset are the section 2 constants. The one-frame stall is a consequence of that order, not a separate timer. Source: <code>Game.movePlayers</code> in <code>src/sim/game.js</code>.</p>
+    </li>
+    <li>The human-controlled player skips teammate spread.
+      <p class="why"><strong>Why.</strong> <code>AI.think</code> returns after <code>humanMove</code>, so <code>spread</code> never runs for that body. The human target stays where the stick or the idle rule put it. Source: <code>AI.think</code> in <code>src/sim/ai.js</code>.</p>
+    </li>
+    <li>On-ball defense returns before the shot-jump test.
+      <p class="why"><strong>Why.</strong> The on-ball branch ends with <code>return</code> after the optional steal attempt. A defender whose mark has the ball therefore skips the jump test on that rethink, even if a shot later leaves. Source: <code>defense</code> in <code>src/sim/ai.js</code>.</p>
+    </li>
+    <li>A shot in the air is a loose ball, so chase overwrites the defensive mark, then the jump test may still run.
+      <p class="why"><strong>Why.</strong> Releasing a shot clears <code>owner</code>, so <code>defense</code> takes the <code>!game.owner</code> path and calls <code>chaseLoose</code>. The later <code>game.shot</code> test can still jump if the ball is within 2.2&nbsp;m. Source: <code>defense</code> in <code>src/sim/ai.js</code>; shot release in <code>Game.releaseShot</code> in <code>src/sim/game.js</code>.</p>
+    </li>
+    <li>Inbound teammate and defender <math><mi>z</mi></math> values are clamped to the 1.2&nbsp;m inset.
+      <p class="why"><strong>Why.</strong> The inbound widths are written, then clamped, so a sideline or baseline inbound cannot place a body past the 1.2&nbsp;m inset. The 1.2&nbsp;m figure is the chosen inbound inset in <code>startInbound</code> in <code>src/sim/game.js</code>.</p>
+    </li>
+    <li>Free-throw placement moves only the shooter.
+      <p class="why"><strong>Why.</strong> Only <code>shooter.x</code>, <code>shooter.z</code>, and the shooter’s velocity are written. The other nine keep their whistle positions. Source: <code>startFreeThrows</code> in <code>src/sim/game.js</code>.</p>
+    </li>
+    <li>Jump gravity is 18&nbsp;m/s², integrated every tick, including when <code>movePlayers</code> is idle.
+      <p class="why"><strong>Why.</strong> Vertical motion lives in <code>tickPlayers</code>, which <code>Game.step</code> always calls. The 18&nbsp;m/s² constant is the same chosen jump gravity as section 10, which is why a tip-off jump still happens while planar movement is frozen. Source: <code>Game.tickPlayers</code> and <code>Game.step</code> in <code>src/sim/game.js</code>.</p>
+    </li>
+    <li>Right-hoop offense <math><mi>x</mi></math> values from the court constants are 8.4254, 10.4254, 6.4254, and 6.0254. A three-decimal rounding of those spots is 8.425, 10.425, 6.425, and 6.025.
+      <p class="why"><strong>Why.</strong> Those four <math><mi>x</mi></math> values are the section 6 formula at the right hoop, before blend and spread. The three-decimal rounding is only a display convenience; the sim uses the full metre values from <code>hoopX</code> and <code>OFFENSE_SPOTS</code>. Source: <code>offense</code> in <code>src/sim/ai.js</code> and <code>hoopX</code> in <code>src/sim/court.js</code>.</p>
+    </li>
   </ul>
   <p class="src">This page is static HTML and MathML. It does not load a math CDN.</p>
 </main>

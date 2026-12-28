@@ -248,7 +248,8 @@ export class Game {
       if (this.human === taker.t && input.release?.pass != null) {
         this.giveBall(taker, false);
         this.state = 'play';
-        this.passBall(taker, input.mx, input.mz, input.to);
+        const mate = AI.bestPass(this, taker);
+        this.passBall(taker, mate ? mate.x - taker.x : input.mx, mate ? mate.z - taker.z : input.mz, mate);
         return;
       }
       if (this.deadT > (this.human === taker.t ? 8 : 1.1)) {
@@ -600,15 +601,15 @@ export class Game {
     const taker = this.teams[team].players[0];
     taker.x = x;
     taker.z = z;
-    const dir = this.attack[team];
-    const spots = [[-6, -6], [-6, 6], [-10, -2], [-10, 2]];
+    const inwardX = x >= 0 ? -1 : 1;
+    const spots = [-6.2, 6.2, -2.4, 2.4];
     this.teams[team].players.slice(1).forEach((p, i) => {
-      p.x = clamp(x - dir * (5 + i * 1.4), -HALF_L + 1, HALF_L - 1);
-      p.z = clamp(spots[i][1], -HALF_W + 1, HALF_W - 1);
+      p.x = clamp(x + inwardX * (5.2 + i * 1.3), -HALF_L + 1.2, HALF_L - 1.2);
+      p.z = clamp(spots[i], -HALF_W + 1.2, HALF_W - 1.2);
     });
     this.teams[1 - team].players.forEach((p, i) => {
-      p.x = clamp(x - dir * (6.5 + i * 0.8), -HALF_L + 1, HALF_L - 1);
-      p.z = clamp((i - 2) * 3.1, -HALF_W + 1, HALF_W - 1);
+      p.x = clamp(x + inwardX * (6.8 + i * 0.9), -HALF_L + 1.2, HALF_L - 1.2);
+      p.z = clamp((i - 2) * 2.8, -HALF_W + 1.2, HALF_W - 1.2);
     });
     this.inbound = { team, taker, x, z };
     this.possession = team;

@@ -140,7 +140,7 @@ function nearestOpp(game, p) {
   return m;
 }
 
-function bestPass(game, p) {
+export function bestPass(game, p) {
   let best = null;
   let score = -1;
   for (const q of game.teams[p.t].players) {

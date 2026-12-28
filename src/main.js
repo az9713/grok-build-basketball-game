@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DT } from './sim/court.js';
 import { Game, TEAMS } from './sim/game.js';
 import { buildArena, ballMesh } from './view/arena.js';
-import { Athlete } from './view/players.js';
+import { Athlete, load } from './view/players.js';
 import * as A from './view/audio.js';
 import { read, taps } from './input.js';
 
@@ -115,9 +115,9 @@ function cameraFollow(dt) {
   const focus = game.ball;
   const tx = focus.x * 0.55;
   camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 2.4);
-  camera.position.y += (11.5 - camera.position.y) * Math.min(1, dt * 2);
-  camera.position.z += (19.5 - camera.position.z) * Math.min(1, dt * 2);
-  camera.lookAt(focus.x * 0.4, 1.2, 0);
+  camera.position.y += (7.2 - camera.position.y) * Math.min(1, dt * 2);
+  camera.position.z += (13.5 - camera.position.z) * Math.min(1, dt * 2);
+  camera.lookAt(focus.x * 0.45, 1.35, 0);
 }
 
 function frame(now) {
@@ -142,7 +142,10 @@ function frame(now) {
     }
   }
   ball.position.set(game.ball.x, game.ball.y, game.ball.z);
-  game.all.forEach((p, i) => bodies[i].update(p, dt));
+  game.all.forEach((p, i) => bodies[i].update({
+    ...p,
+    dribbling: game.owner === p && game.dribbling,
+  }, dt));
   if (game.ctrl) {
     ring.visible = true;
     ring.position.x = game.ctrl.x;
@@ -203,5 +206,11 @@ function resume() {
   $('menu').style.display = 'none';
 }
 
-menu('main');
-requestAnimationFrame(frame);
+$('mb').innerHTML = '<h1>NIGHT <em>COURT</em></h1><p id="load">Loading rigged players...</p>';
+load().then(() => {
+  menu('main');
+  requestAnimationFrame(frame);
+}).catch((err) => {
+  $('load').textContent = 'Could not load the player model: ' + err.message;
+  console.error(err);
+});

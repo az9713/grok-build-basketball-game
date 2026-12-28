@@ -32,8 +32,8 @@ npm run phone
 
 ## First match
 
-1. Choose **You play: Home**, **Rookie**, **Automatic** switch, then **Tip off**.
-2. Find the orange ring and the arrow above your player. The card shows the name and stamina.
+1. Choose **You play: Home**, **Rookie**, **Automatic** switch, then **Tip off**. On a phone held upright, use the menu first, then turn the phone sideways. The match waits until you turn.
+2. Find the orange ring and the arrow above your player. The card shows the name and stamina. Use **Pause** or **Esc** to stop.
 3. Home attacks the right basket in the first half.
 4. If the ball is yours, hold a direction and press **Space** to pass. A longer hold looks farther down that line.
 5. Move with **W A S D**. Hold **Shift** to sprint.

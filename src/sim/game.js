@@ -630,6 +630,7 @@ export class Game {
     this.owner = null;
     this.dribbling = false;
     this.shot = null;
+    this.pass = null;
     const taker = this.teams[team].players[0];
     taker.x = x;
     taker.z = z;

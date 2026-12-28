@@ -20,9 +20,10 @@
     #bug .shot { display: flex; flex-direction: column; justify-content: center; line-height: 1.05; padding-top: 4px; padding-bottom: 4px; }
     #bug .shot small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
     #bug .shot.hot { background: #ef4444; color: #fff; }
-    #help { bottom: 22px; left: 50%; transform: translateX(-50%); background: #101826dd; padding: 8px 14px; border: 1px solid #334155; max-width: min(760px, 92vw); text-align: center; }
+    #help { top: 64px; left: 22px; background: #101826dd; padding: 8px 14px; border: 1px solid #334155; max-width: min(640px, calc(100vw - 220px)); text-align: left; }
     #help b { color: #f0a04b; }
-    #me { bottom: 22px; left: 22px; background: #101826cc; padding: 10px 14px; border-left: 4px solid #f0a04b; min-width: 220px; }
+    #me { bottom: 22px; left: 22px; background: #101826cc; padding: 10px 14px; border-left: 4px solid #f0a04b; min-width: 220px; max-width: min(360px, 42vw); }
+    #pauseBtn { top: 18px; right: 200px; pointer-events: auto; font: inherit; font-weight: 700; color: #e8eef8; background: #1e293bcc; border: 1px solid #334155; padding: 8px 12px; margin: 0; width: auto; cursor: pointer; }
     #me b { font-size: 18px; }
     .bar { height: 6px; background: #334155; margin-top: 7px; }
     .bar span { display: block; height: 100%; background: #3dcaa6; }
@@ -30,12 +31,12 @@
     #pow span { display: block; height: 100%; background: linear-gradient(90deg, #3dcaa6, #f0a04b 70%, #ef4444); }
     #ban { top: 18%; left: 0; right: 0; text-align: center; font-weight: 900; font-size: clamp(28px, 5vw, 68px); text-shadow: 0 4px 24px #000a; opacity: 0; transition: opacity .2s; }
     #ban small { display: block; font-size: .34em; font-weight: 600; }
-    #cap { bottom: 118px; left: 0; right: 0; text-align: center; text-shadow: 0 1px 6px #000; }
+    #cap { bottom: 150px; left: 0; right: 0; text-align: center; text-shadow: 0 1px 6px #000; }
     #fps { top: 4px; right: 8px; font-size: 11px; color: #94a3b8; }
-    #rep { top: 18px; right: 200px; font-weight: 900; background: #b91c1c; padding: 5px 12px; display: none; }
+    #rep { top: 18px; right: 286px; font-weight: 900; background: #b91c1c; padding: 5px 12px; display: none; }
     #radar { top: 18px; right: 18px; width: 168px; height: 90px; background: #101826cc; border: 1px solid #334155; }
-    #radarlab { top: 110px; right: 18px; width: 168px; text-align: center; font-size: 11px; color: #cbd5e1; }
-    #menu { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; background: linear-gradient(90deg, #07090ff2 0, #07090fcc 48%, #07090f33 82%); overflow: auto; }
+    #radarlab { top: 110px; right: 18px; width: 188px; text-align: center; font-size: 11px; color: #cbd5e1; }
+    #menu { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; background: #07090ff4; overflow: auto; }
     #menu > div { margin: auto 0; padding: 22px 5vw; width: min(820px, 100%); }
     h1 { font-size: clamp(34px, 5vw, 62px); line-height: .95; font-weight: 900; letter-spacing: -.02em; }
     h1 em { color: #f0a04b; font-style: normal; }
@@ -73,14 +74,26 @@
     .phone #me { top: 46px; bottom: auto; left: calc(10px + env(safe-area-inset-left)); min-width: 130px; max-width: 46vw; padding: 4px 9px; }
     .phone #me b { font-size: 13px; }
     .phone #me .bar { margin-top: 3px; height: 4px; }
-    .phone #radar { top: auto; right: auto; left: 50%; bottom: 8px; transform: translateX(-50%); width: 138px; height: 72px; }
-    .phone #radarlab, .phone #help, .phone #fps { display: none; }
-    .phone #cap { bottom: 128px; font-size: 14px; }
+    .phone #radar { top: 62px; right: calc(12px + env(safe-area-inset-right)); left: auto; bottom: auto; transform: none; width: 112px; height: 60px; }
+    .phone #radarlab, .phone #help, .phone #fps, .phone #pauseBtn { display: none; }
+    .phone #cap { bottom: 100px; font-size: 14px; }
     .phone #pow { position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: 200px; width: 168px; margin: 0; }
+    .phone h1 { font-size: 28px; }
+    .phone .sub { margin: 4px 0 8px; }
+    .phone .g { gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .phone label { font-size: 12px; }
+    .phone select, .phone button { padding: 7px 9px; margin-top: 2px; }
+    .phone button { margin: 8px 8px 0 0; padding: 8px 14px; }
+    .phone table { margin-top: 8px; font-size: 12px; }
+    .phone td, .phone th { padding: 2px 8px 2px 0; }
+    .phone #menu > div { padding: 10px 4vw; }
+    .inmenu #hud { visibility: hidden; }
     .inmenu #pad, .phone.inmenu #radar { opacity: 0; pointer-events: none; }
     #turn { display: none; }
+    #turnhint { margin-top: 10px; font-size: 15px; font-weight: 600; color: #94a3b8; }
     @media (orientation: portrait) {
       .phone #turn { display: grid; place-items: center; position: fixed; inset: 0; z-index: 7; background: #05070f; font-size: 20px; font-weight: 700; text-align: center; padding: 30px; }
+      .phone.inmenu #turn { display: none; }
     }
   </style>
 </head>
@@ -95,7 +108,8 @@
       <div class="shot" id="shot"><small>SHOT</small><span>24</span></div>
     </div>
     <div class="ui" id="me"><b id="mn"></b><div id="poss">Waiting for tip-off</div><div id="dir">Attack the right basket</div><div class="bar"><span id="st"></span></div><div id="pow"><span></span></div></div>
-    <div class="ui" id="help"><b>WASD</b> move · <b>Space</b> pass · <b>Hold K</b> shoot · <b>E</b> steal · <b>Q</b> switch · <b>Esc</b> pause</div>
+    <div class="ui" id="help"><b>WASD</b> move · <b>Space</b> pass · <b>Hold K</b> shoot · <b>F</b> jump · <b>E</b> steal · <b>Q</b> switch · <b>Pause</b> or <b>Esc</b></div>
+    <button class="ui" id="pauseBtn" type="button">Pause</button>
     <div class="ui" id="ban"></div>
     <div class="ui" id="cap"></div>
     <canvas class="ui" id="radar" width="168" height="90"></canvas>
@@ -103,7 +117,7 @@
     <div class="ui" id="fps"></div>
     <div class="ui" id="rep">REPLAY</div>
   </div>
-  <div id="turn">Turn your phone sideways to play</div>
+  <div id="turn"><div>Turn your phone sideways to play<div id="turnhint">The match waits until you turn</div></div></div>
   <div id="menu"><div id="mb"><h1>NIGHT <em>COURT</em></h1><p id="load">Loading the arena...</p></div></div>
   <script type="module" src="/src/main.js"></script>
 </body>

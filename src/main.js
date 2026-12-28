@@ -53,6 +53,27 @@ let fpsN = 0;
 let fpsT = 0;
 let slow = 0;
 const snaps = [];
+let pendingPress = {};
+let pendingRelease = {};
+let pendingTo = null;
+
+function clearPending() {
+  pendingPress = {};
+  pendingRelease = {};
+  pendingTo = null;
+}
+
+function takeInput() {
+  const fresh = read();
+  Object.assign(pendingPress, fresh.press);
+  Object.assign(pendingRelease, fresh.release);
+  if (fresh.to) pendingTo = fresh.to;
+  return { ...fresh, press: { ...pendingPress }, release: { ...pendingRelease }, to: pendingTo };
+}
+
+function portraitHold() {
+  return phone && matchMedia('(orientation: portrait)').matches;
+}
 
 function setup() {
   scene = new THREE.Scene();
@@ -178,8 +199,10 @@ function hud(held) {
   else if (game.shot) $('poss').textContent = 'Shot in the air — watch the ball';
   else if (youHave) $('poss').textContent = game.owner === c ? 'You have the ball' : `Teammate ${game.owner.a.name} has the ball`;
   else if (theyHave) $('poss').textContent = phone ? 'Opponent has the ball — Steal or tap a teammate' : 'Opponent has the ball — press E to steal';
+  else if (game.pass) $('poss').textContent = game.pass.from?.t === game.human ? 'Pass in the air' : 'Opponent pass in the air';
   else $('poss').textContent = 'Loose ball — run to it';
-  if (watching) $('cap').textContent = 'Watching the match';
+  if (replay) $('cap').textContent = phone ? 'Replay — tap to skip' : 'Replay — press Space to skip';
+  else if (watching) $('cap').textContent = 'Watching the match';
   else if (game.state === 'play' && game.shot) $('cap').textContent = phone ? 'Rebound: move to the ball · Jump' : 'Rebound: run to the ball · F jump';
   else if (game.state === 'play' && youHave) {
     const hoop = game.hoop(game.human);
@@ -189,11 +212,21 @@ function hud(held) {
       : (phone ? 'Tap a teammate to pass · Hold Shoot and release' : 'Space pass · Hold K and release to shoot · L gather');
   }
   else if (game.state === 'play' && theyHave) $('cap').textContent = phone ? 'Defend: Steal · Switch · Jump. Tap a player to take over' : 'Defend: E steal · Q switch · F jump';
+  else if (game.state === 'play' && game.pass) $('cap').textContent = 'Pass in the air';
   else if (game.state === 'play') $('cap').textContent = 'Loose ball: run to it';
   else if (game.state === 'inbound') $('cap').textContent = game.human === game.inbound?.team ? (phone ? 'Inbound — tap Pass or a teammate' : 'Inbound — press Space to pass') : 'Opponent inbound';
   else if (game.state === 'freethrow') $('cap').textContent = phone ? 'Free throw — hold Shoot, then release' : 'Free throw — hold K, then release';
-  else if (game.state === 'tipoff') $('cap').textContent = 'Tip-off';
+  else if (game.state === 'tipoff') $('cap').textContent = 'Tip-off — find the orange ring and arrow';
   else $('cap').textContent = '';
+  if ($('help')) {
+    $('help').innerHTML = watching
+      ? '<b>Pause</b> or <b>Esc</b> · <b>C</b> camera · watching the match'
+      : '<b>WASD</b> move · <b>Space</b> pass · <b>Hold K</b> shoot · <b>F</b> jump · <b>E</b> steal · <b>Q</b> switch · <b>Pause</b> or <b>Esc</b>';
+  }
+  if ($('radarlab')) {
+    const cam = ['Sideline', 'High', 'Baseline'][camMode] || 'Sideline';
+    $('radarlab').textContent = `Gold ball · ${cam}`;
+  }
   drawRadar();
 }
 
@@ -302,13 +335,20 @@ function frame(now) {
   }
   taps.clear();
   let input = { held: {} };
-  if (replayWait > 0 && !paused) {
+  if (replayWait > 0 && !paused && !portraitHold()) {
     replayWait -= dt;
-    if (replayWait <= 0 && snaps.length > 40) replay = { i: Math.max(0, snaps.length - 90), t: 0 };
+    if (replayWait <= 0 && snaps.length > 40 && game.state === 'play' && !game.pass && !game.shot) replay = { i: Math.max(0, snaps.length - 90), t: 0 };
+    else if (replayWait <= 0) replayWait = 0.15;
   }
-  if (!paused && !replay) {
-    input = read();
+  if (portraitHold()) {
+    read();
+    clearPending();
+  } else if (!paused && !replay) {
+    input = takeInput();
     touch(input);
+    Object.assign(pendingPress, input.press);
+    Object.assign(pendingRelease, input.release);
+    if (input.to) pendingTo = input.to;
     acc = Math.min(acc + dt, 0.1);
     while (acc >= DT) {
       prevSnap = takeSnap();
@@ -317,6 +357,7 @@ function frame(now) {
       snaps.push(takeSnap());
       if (snaps.length > 240) snaps.shift();
       acc -= DT;
+      clearPending();
       input = { ...input, press: {}, release: {}, to: null };
     }
   }
@@ -367,7 +408,7 @@ function menu(kind) {
     <tr><td>Steal</td><td>E</td></tr>
     <tr><td>Switch player</td><td>Q</td></tr>
     <tr><td>Camera / replay</td><td>C, R</td></tr>
-    <tr><td>Pause / mute / voice</td><td>Esc, M, V</td></tr>
+    <tr><td>Pause / mute / voice</td><td>Pause button or Esc, M, V</td></tr>
     <tr><td>Gamepad</td><td>Left stick moves. A pass, B shoot, X steal, Y jump, Start pause</td></tr></table>`;
   const phoneKeys = `<table><tr><th>Action</th><th>Phone</th></tr>
     <tr><td>Move</td><td>Left thumb, anywhere on the left. Push further to sprint</td></tr>
@@ -387,7 +428,7 @@ function menu(kind) {
   if (kind === 'main') {
     const opts = TEAMS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
     $('mb').innerHTML = `<h1>NIGHT <em>COURT</em></h1>
-      <p class="sub">Five on five. Full court. You control one player.</p>
+      <p class="sub">Five on five. Full court. You control one player. Home attacks the right basket. Find the orange ring and arrow.${portraitHold() ? ' Turn the phone sideways to play.' : ''}</p>
       <div class="g">
         <label>Home<select id="a">${opts}</select></label>
         <label>Away<select id="b">${opts}</select></label>
@@ -431,6 +472,15 @@ function resume() {
   paused = false;
   $('menu').style.display = 'none';
   document.body.classList.remove('inmenu');
+  document.activeElement?.blur?.();
+  clearPending();
+}
+
+if ($('pauseBtn')) {
+  $('pauseBtn').onclick = () => {
+    if (!game) return;
+    paused ? resume() : menu('pause');
+  };
 }
 
 function wide() {
@@ -479,7 +529,7 @@ document.addEventListener('visibilitychange', () => {
 });
 matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches) halt(); });
 
-$('mb').innerHTML = '<h1>NIGHT <em>COURT</em></h1><p id="load">Loading rigged players...</p>';
+$('mb').innerHTML = '<h1>NIGHT <em>COURT</em></h1><p id="load">Loading players...</p>';
 load().then(() => {
   if (Qs.has('test')) {
     window.G = {

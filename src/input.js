@@ -32,7 +32,9 @@ export function off(name) {
 }
 
 addEventListener('keydown', (e) => {
-  if (e.repeat || /INPUT|SELECT|BUTTON/.test(e.target.tagName)) return;
+  if (e.repeat || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const menuOpen = document.getElementById('menu')?.style.display !== 'none';
+  if (e.target.tagName === 'BUTTON' && menuOpen) return;
   down[e.code] = 1;
   taps.add(e.code);
   if (KEY[e.code]) on(KEY[e.code]);

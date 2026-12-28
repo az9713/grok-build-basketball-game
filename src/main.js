@@ -29,7 +29,8 @@ let ring;
 let paused = false;
 let acc = 0;
 let last = performance.now();
-let conf = { a: 0, b: 1, diff: 1, human: 0 };
+let conf = { a: 0, b: 1, diff: 0.75, human: 0 };
+let ballMark;
 let bannerTimer;
 
 function setup() {
@@ -49,12 +50,19 @@ function setup() {
     return a;
   });
   ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.54, 28),
+    new THREE.RingGeometry(0.5, 0.68, 28),
     new THREE.MeshBasicMaterial({ color: 0xf0a04b, side: THREE.DoubleSide }),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03;
   scene.add(ring);
+  ballMark = new THREE.Mesh(
+    new THREE.RingGeometry(0.22, 0.32, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
+  );
+  ballMark.rotation.x = -Math.PI / 2;
+  ballMark.position.y = 0.04;
+  scene.add(ballMark);
   $('n0').textContent = game.teams[0].club.code;
   $('n1').textContent = game.teams[1].club.code;
   $('hud').hidden = false;
@@ -97,7 +105,7 @@ function hud(held) {
   const m = Math.floor(game.clock / 60);
   const s = Math.floor(game.clock % 60);
   $('ck').textContent = `${m}:${String(s).padStart(2, '0')}`;
-  $('shot').textContent = String(Math.ceil(game.shotClock));
+  $('shot').querySelector('span').textContent = String(Math.ceil(game.shotClock));
   $('shot').classList.toggle('hot', game.shotClock <= 5);
   const c = game.ctrl;
   $('mn').textContent = c ? `${c.a.num}  ${c.a.name}  ${c.a.role}` : '';
@@ -105,19 +113,28 @@ function hud(held) {
   const shootHeld = held?.shoot;
   $('pow').style.visibility = shootHeld > 0.08 ? 'visible' : 'hidden';
   if (shootHeld) $('pow').firstChild.style.width = `${Math.min(1, shootHeld / 0.7) * 100}%`;
-  if (game.state === 'play') $('cap').textContent = '';
-  else if (game.state === 'inbound') $('cap').textContent = 'Inbound';
+  const youHave = game.owner && game.owner.t === game.human;
+  const theyHave = game.owner && game.owner.t !== game.human;
+  if (game.state === 'tipoff') $('poss').textContent = 'Tip-off — watch the jump';
+  else if (youHave) $('poss').textContent = game.owner === c ? 'You have the ball' : `Teammate ${game.owner.a.name} has the ball`;
+  else if (theyHave) $('poss').textContent = 'Opponent has the ball — press E to steal';
+  else $('poss').textContent = 'Loose ball — run to it';
+  if (game.state === 'play' && youHave) $('cap').textContent = 'Space pass · Hold K and release to shoot · L gather';
+  else if (game.state === 'play' && theyHave) $('cap').textContent = 'Defend: E steal · Q switch · F jump';
+  else if (game.state === 'play') $('cap').textContent = 'Loose ball: run to it';
+  else if (game.state === 'inbound') $('cap').textContent = game.human === game.inbound?.team ? 'Inbound — press Space to pass' : 'Opponent inbound';
   else if (game.state === 'freethrow') $('cap').textContent = 'Free throw — hold K, then release';
   else if (game.state === 'tipoff') $('cap').textContent = 'Tip-off';
+  else $('cap').textContent = '';
 }
 
 function cameraFollow(dt) {
   const focus = game.ball;
   const tx = focus.x * 0.55;
   camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 2.4);
-  camera.position.y += (7.2 - camera.position.y) * Math.min(1, dt * 2);
-  camera.position.z += (13.5 - camera.position.z) * Math.min(1, dt * 2);
-  camera.lookAt(focus.x * 0.45, 1.35, 0);
+  camera.position.y += (6.1 - camera.position.y) * Math.min(1, dt * 2);
+  camera.position.z += (11.2 - camera.position.z) * Math.min(1, dt * 2);
+  camera.lookAt(focus.x * 0.5, 1.25, focus.z * 0.2);
 }
 
 function frame(now) {
@@ -142,6 +159,11 @@ function frame(now) {
     }
   }
   ball.position.set(game.ball.x, game.ball.y, game.ball.z);
+  ball.scale.setScalar(1.35);
+  if (ballMark) {
+    ballMark.position.x = game.ball.x;
+    ballMark.position.z = game.ball.z;
+  }
   game.all.forEach((p, i) => bodies[i].update({
     ...p,
     dribbling: game.owner === p && game.dribbling,
@@ -175,7 +197,7 @@ function menu(kind) {
       <div class="g">
         <label>Home<select id="a">${opts}</select></label>
         <label>Away<select id="b">${opts}</select></label>
-        <label>Difficulty<select id="diff"><option value="0.75">Rookie</option><option value="1" selected>Pro</option><option value="1.2">All-star</option></select></label>
+        <label>Difficulty<select id="diff"><option value="0.75" selected>Rookie</option><option value="1">Pro</option><option value="1.2">All-star</option></select></label>
       </div>
       <button class="go" id="go">Tip off</button>${keys}`;
     $('a').value = conf.a;

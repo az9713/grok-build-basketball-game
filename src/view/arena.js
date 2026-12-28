@@ -170,7 +170,7 @@ export function ballMesh() {
   tex.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.119, 24, 16),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42 }),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.38, emissive: 0x7a2e08, emissiveIntensity: 0.35 }),
   );
   mesh.castShadow = true;
   return mesh;

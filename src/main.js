@@ -1,0 +1,207 @@
+import * as THREE from 'three';
+import { DT } from './sim/court.js';
+import { Game, TEAMS } from './sim/game.js';
+import { buildArena, ballMesh } from './view/arena.js';
+import { Athlete } from './view/players.js';
+import * as A from './view/audio.js';
+import { read, taps } from './input.js';
+
+const $ = (id) => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+const resize = () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+};
+addEventListener('resize', resize);
+resize();
+
+let scene;
+let game;
+let ball;
+let bodies = [];
+let ring;
+let paused = false;
+let acc = 0;
+let last = performance.now();
+let conf = { a: 0, b: 1, diff: 1, human: 0 };
+let bannerTimer;
+
+function setup() {
+  scene = new THREE.Scene();
+  buildArena(scene);
+  ball = ballMesh();
+  scene.add(ball);
+  game = new Game({
+    teams: [TEAMS[conf.a], TEAMS[conf.b]],
+    seed: Math.floor(Math.random() * 1e9),
+    human: conf.human,
+    difficulty: conf.diff,
+  });
+  bodies = game.all.map((p) => {
+    const a = new Athlete(p, game.teams[p.t].club);
+    scene.add(a.root);
+    return a;
+  });
+  ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.54, 28),
+    new THREE.MeshBasicMaterial({ color: 0xf0a04b, side: THREE.DoubleSide }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.03;
+  scene.add(ring);
+  $('n0').textContent = game.teams[0].club.code;
+  $('n1').textContent = game.teams[1].club.code;
+  $('hud').hidden = false;
+}
+
+function banner(title, sub = '') {
+  $('ban').innerHTML = `${title}<small>${sub}</small>`;
+  $('ban').style.opacity = 1;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { $('ban').style.opacity = 0; }, 1600);
+}
+
+function events() {
+  for (const e of game.events) {
+    if (e.type === 'bounce') A.play('bounce', e.v);
+    if (e.type === 'dribble') A.play('dribble');
+    if (e.type === 'rim') A.play('rim');
+    if (e.type === 'board') A.play('board');
+    if (e.type === 'whistle' || e.type === 'foul') A.play('whistle');
+    if (e.type === 'score') {
+      A.play('swish');
+      A.play('score');
+      banner(`${e.pts} POINTS`, game.teams[e.t].club.name);
+    }
+    if (e.type === 'steal') banner('STEAL', e.p.a.name);
+    if (e.type === 'block') banner('BLOCK', e.p.a.name);
+    if (e.type === 'foul') banner('FOUL', e.p.a.name);
+    if (e.type === 'turnover') banner('TURNOVER', e.why || '');
+    if (e.type === 'tip') banner('TIP OFF', e.p.a.name);
+    if (e.type === 'end') {
+      banner('FINAL', `${game.score[0]} - ${game.score[1]}`);
+      setTimeout(() => menu('end'), 1800);
+    }
+  }
+  game.events.length = 0;
+}
+
+function hud(held) {
+  $('sc').textContent = `${game.score[0]} - ${game.score[1]}`;
+  const m = Math.floor(game.clock / 60);
+  const s = Math.floor(game.clock % 60);
+  $('ck').textContent = `${m}:${String(s).padStart(2, '0')}`;
+  $('shot').textContent = String(Math.ceil(game.shotClock));
+  $('shot').classList.toggle('hot', game.shotClock <= 5);
+  const c = game.ctrl;
+  $('mn').textContent = c ? `${c.a.num}  ${c.a.name}  ${c.a.role}` : '';
+  $('st').style.width = `${(c?.sta || 0) * 100}%`;
+  const shootHeld = held?.shoot;
+  $('pow').style.visibility = shootHeld > 0.08 ? 'visible' : 'hidden';
+  if (shootHeld) $('pow').firstChild.style.width = `${Math.min(1, shootHeld / 0.7) * 100}%`;
+  if (game.state === 'play') $('cap').textContent = '';
+  else if (game.state === 'inbound') $('cap').textContent = 'Inbound';
+  else if (game.state === 'freethrow') $('cap').textContent = 'Free throw — hold K, then release';
+  else if (game.state === 'tipoff') $('cap').textContent = 'Tip-off';
+}
+
+function cameraFollow(dt) {
+  const focus = game.ball;
+  const tx = focus.x * 0.55;
+  camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 2.4);
+  camera.position.y += (11.5 - camera.position.y) * Math.min(1, dt * 2);
+  camera.position.z += (19.5 - camera.position.z) * Math.min(1, dt * 2);
+  camera.lookAt(focus.x * 0.4, 1.2, 0);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!game) return;
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  for (const k of taps) {
+    if (k === 'Escape' || k === 'KeyP') paused ? resume() : menu('pause');
+    if (k === 'KeyM') A.mute(A.opt.sound);
+  }
+  taps.clear();
+  let input = { held: {} };
+  if (!paused) {
+    input = read();
+    acc = Math.min(acc + dt, 0.1);
+    while (acc >= DT) {
+      game.step(input);
+      events();
+      acc -= DT;
+      input = { ...input, press: {}, release: {} };
+    }
+  }
+  ball.position.set(game.ball.x, game.ball.y, game.ball.z);
+  game.all.forEach((p, i) => bodies[i].update(p, dt));
+  if (game.ctrl) {
+    ring.visible = true;
+    ring.position.x = game.ctrl.x;
+    ring.position.z = game.ctrl.z;
+  }
+  cameraFollow(dt);
+  hud(input.held);
+  renderer.render(scene, camera);
+}
+
+function menu(kind) {
+  paused = kind === 'pause';
+  $('menu').style.display = 'flex';
+  const keys = `<table><tr><th>Action</th><th>Key</th></tr>
+    <tr><td>Move</td><td>W A S D or arrows</td></tr>
+    <tr><td>Sprint</td><td>Shift</td></tr>
+    <tr><td>Pass</td><td>Space or J</td></tr>
+    <tr><td>Shoot / jump</td><td>Hold K, release to shoot. F jumps</td></tr>
+    <tr><td>Gather dribble</td><td>L</td></tr>
+    <tr><td>Steal</td><td>E</td></tr>
+    <tr><td>Switch player</td><td>Q</td></tr>
+    <tr><td>Pause / mute</td><td>Esc, M</td></tr></table>`;
+  if (kind === 'main') {
+    const opts = TEAMS.map((t, i) => `<option value="${i}">${t.name}</option>`).join('');
+    $('mb').innerHTML = `<h1>NIGHT <em>COURT</em></h1>
+      <p class="sub">Five on five. Full court. You control one player.</p>
+      <div class="g">
+        <label>Home<select id="a">${opts}</select></label>
+        <label>Away<select id="b">${opts}</select></label>
+        <label>Difficulty<select id="diff"><option value="0.75">Rookie</option><option value="1" selected>Pro</option><option value="1.2">All-star</option></select></label>
+      </div>
+      <button class="go" id="go">Tip off</button>${keys}`;
+    $('a').value = conf.a;
+    $('b').value = conf.b;
+    $('go').onclick = () => {
+      conf.a = +$('a').value;
+      conf.b = +$('b').value;
+      if (conf.a === conf.b) conf.b = (conf.a + 1) % TEAMS.length;
+      conf.diff = +$('diff').value;
+      A.init();
+      setup();
+      resume();
+      banner(game.teams[0].club.name, `vs ${game.teams[1].club.name}`);
+    };
+    return;
+  }
+  $('mb').innerHTML = `<h1>${kind === 'pause' ? 'Paused' : 'Final'}</h1>
+    <p class="sub">${game.teams[0].club.name} ${game.score[0]} – ${game.score[1]} ${game.teams[1].club.name}</p>
+    ${kind === 'pause' ? '<button class="go" id="re">Resume</button>' : '<button class="go" id="ag">Play again</button>'}
+    <button id="mm">Main menu</button>${keys}`;
+  if ($('re')) $('re').onclick = resume;
+  if ($('ag')) $('ag').onclick = () => { setup(); resume(); };
+  $('mm').onclick = () => { paused = false; menu('main'); };
+}
+
+function resume() {
+  paused = false;
+  $('menu').style.display = 'none';
+}
+
+menu('main');
+requestAnimationFrame(frame);

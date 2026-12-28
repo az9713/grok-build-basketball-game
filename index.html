@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Night Court</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; background: #07090f; color: #e8eef8; font: 15px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+    canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+    .ui { position: fixed; z-index: 2; pointer-events: none; }
+    #bug { top: 18px; left: 22px; display: flex; font-weight: 700; box-shadow: 0 8px 24px #0008; }
+    #bug div { padding: 8px 12px; background: #101826; }
+    #bug .s { background: #e8eef8; color: #101826; min-width: 78px; text-align: center; }
+    #bug .k, #bug .shot { background: #f0a04b; color: #111; min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+    #bug .shot.hot { background: #ef4444; color: #fff; }
+    #me { bottom: 22px; left: 22px; background: #101826cc; padding: 10px 14px; border-left: 4px solid #f0a04b; min-width: 220px; }
+    #me b { font-size: 18px; }
+    .bar { height: 6px; background: #334155; margin-top: 7px; }
+    .bar span { display: block; height: 100%; background: #3dcaa6; }
+    #pow { background: #334155; height: 8px; margin-top: 7px; visibility: hidden; }
+    #pow span { display: block; height: 100%; background: linear-gradient(90deg, #3dcaa6, #f0a04b 70%, #ef4444); }
+    #ban { top: 18%; left: 0; right: 0; text-align: center; font-weight: 900; font-size: clamp(28px, 5vw, 68px); text-shadow: 0 4px 24px #000a; opacity: 0; transition: opacity .2s; }
+    #ban small { display: block; font-size: .34em; font-weight: 600; }
+    #cap { bottom: 118px; left: 0; right: 0; text-align: center; text-shadow: 0 1px 6px #000; }
+    #fps { top: 4px; right: 8px; font-size: 11px; color: #94a3b8; }
+    #menu { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; background: linear-gradient(90deg, #07090ff2 0, #07090fcc 48%, #07090f33 82%); overflow: auto; }
+    #menu > div { margin: auto 0; padding: 22px 5vw; width: min(820px, 100%); }
+    h1 { font-size: clamp(34px, 5vw, 62px); line-height: .95; font-weight: 900; letter-spacing: -.02em; }
+    h1 em { color: #f0a04b; font-style: normal; }
+    .sub { color: #94a3b8; margin: 8px 0 18px; }
+    .g { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    label { display: block; color: #94a3b8; font-size: 13px; }
+    select, button { font: inherit; color: #e8eef8; background: #1e293b; border: 1px solid #334155; padding: 9px 11px; width: 100%; margin-top: 4px; }
+    button { cursor: pointer; font-weight: 700; width: auto; padding: 11px 22px; margin: 18px 10px 0 0; }
+    button.go { background: #f0a04b; color: #111; border-color: #f0a04b; }
+    table { border-collapse: collapse; margin-top: 16px; width: 100%; font-size: 14px; }
+    td, th { padding: 4px 10px 4px 0; text-align: left; border-bottom: 1px solid #1e293b; }
+    th { color: #94a3b8; }
+    #load { color: #3dcaa6; min-height: 22px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="hud" hidden>
+    <div class="ui" id="bug">
+      <div id="n0">HOME</div>
+      <div class="s" id="sc">0 - 0</div>
+      <div id="n1">AWAY</div>
+      <div class="k" id="ck">12:00</div>
+      <div class="shot" id="shot">24</div>
+    </div>
+    <div class="ui" id="me"><b id="mn"></b><div class="bar"><span id="st"></span></div><div id="pow"><span></span></div></div>
+    <div class="ui" id="ban"></div>
+    <div class="ui" id="cap"></div>
+    <div class="ui" id="fps"></div>
+  </div>
+  <div id="menu"><div id="mb"><h1>NIGHT <em>COURT</em></h1><p id="load">Loading the arena...</p></div></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

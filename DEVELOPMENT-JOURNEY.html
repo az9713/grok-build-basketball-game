@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Night Court development journey</title>
+  <style>
+    :root { --bg:#0b0e14; --card:#121722; --line:#2a3448; --text:#e6edf7; --muted:#9aa8bd; --accent:#f0a04b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 860px; margin: 0 auto; padding: 36px 22px 72px; }
+    h1 { font-size: 40px; line-height: 1.05; margin: 0 0 10px; }
+    h1 em, a { color: var(--accent); }
+    h2 { margin: 34px 0 10px; font-size: 24px; }
+    h3 { margin: 22px 0 8px; font-size: 18px; }
+    p, li { color: #d5deea; }
+    .meta, .note { color: var(--muted); }
+    code { background: #121722; padding: 1px 6px; border-radius: 4px; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; }
+    td, th { text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); }
+    blockquote { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--card); }
+    img { max-width: 100%; border: 1px solid var(--line); }
+    nav ol { columns: 2; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Development Journey — <em>Night Court</em></h1>
+  <p class="meta"><strong>Date:</strong> 28 December 2026<br>
+  <strong>Deliverable:</strong> <a href="https://github.com/az9713/grok-build-basketball-game">github.com/az9713/grok-build-basketball-game</a><br>
+  <strong>Brief:</strong> first prompt, recovered from the conversation summary because the live transcript dump failed on this Windows worker:<br>
+  “Study https://github.com/az9713/opus-5.6-football-game and write an HTML report of your learnings and findings. Commit and push the report only to https://github.com/az9713/grok-build-basketball-game…”<br>
+  <strong>Final render:</strong> <a href="media/night-court-playtest-final.png">media/night-court-playtest-final.png</a></p>
+
+  <p class="note">This document is reconstructed. The session transcript could not be written to disk on the Windows self-hosted worker: <code>batch-fetch-details</code> returned “This run's self-hosted worker runs Windows, where run files can't be written yet.” Early prompts below are quoted from the conversation summary and later turns that were still in context. Git history, source files, playtest screenshots, and the later live turns are the other evidence. Silent reconstruction would have been worse than saying so.</p>
+
+  <nav>
+    <ol>
+      <li><a href="#brief">The brief</a></li>
+      <li><a href="#start">Cold start</a></li>
+      <li><a href="#decisions">Design decisions</a></li>
+      <li><a href="#read">Making a first match readable</a></li>
+      <li><a href="#tools">Tools used</a></li>
+      <li><a href="#wrong">What went wrong</a></li>
+      <li><a href="#verify">Verification</a></li>
+      <li><a href="#stand">Where things stand</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="brief">1. The brief — study football, then build basketball</h2>
+  <p>The work did not start as “make a basketball game.” It started as a study of a finished football game, then a private-repo constraint, then a request to build basketball from those findings, then several playtest loops, then a request to publish and document the process.</p>
+  <p>Recovered user prompts, in order:</p>
+  <ol>
+    <li>Study the football repository and write an HTML learnings report. Commit and push only to the basketball repository.</li>
+    <li>Make every HTML file a GitHub Page and render those pages from <code>README.md</code>.</li>
+    <li>Keep the basketball repository private, skip GitHub Pages, do not edit <code>README.md</code>, do not commit or push. Leave the football repository untouched.</li>
+    <li>Create a realistic basketball game in the basketball repository, using what was learned from football.</li>
+    <li>The user asked whether the football game uses block figures, and was unhappy that Night Court players looked like blocks after being told to learn from football.</li>
+    <li>Replace the cylinder-and-sphere athletes with rigged models like the football game.</li>
+    <li>Test Night Court end to end as a new human player. Stop after every found issue is fixed, or after 3 iterations.</li>
+    <li><code>/goal playtest the basketball game. fix found issues as a new human player without any experience with the game. do not stop until all found issues fixed or after 10 iterations, whichever come first.</code></li>
+    <li>Start the game so the user could try it.</li>
+    <li>“game not started”</li>
+    <li>“repo is public. make html github pages”</li>
+    <li>“make the game playable from README.md”</li>
+    <li>“scrub all personal info from the repo”</li>
+    <li>“use Claude "/dev-journey" to write a DEVELOPMENT-JOURNEY.html. Start with first prompt. capture tech stack, all creative and development decisions. goal is to make your creative and development process transparent. AMIAQ”</li>
+  </ol>
+  <p>AMIAQ was read as “ask me if any questions.” No question was required to write this document. The Pages, README, and personal-info requests were still unfinished when this journey was asked for, so they are part of the same story.</p>
+  <p>Standing constraints that shaped the work: stay inside the basketball folder; do not modify <code>az9713/opus-5.6-football-game</code>; customer-facing docs are HTML; the later Pages request overrode the earlier “do not enable Pages” instruction after the user said the repository was public.</p>
+
+  <h2 id="start">2. Cold start — a study repo, then a game</h2>
+  <p>Minute zero of the later playtest turns found <code>main</code> at <code>59f10e9</code>, Vite already serving <code>http://localhost:5280/</code>, and a previous 3-iteration new-player pass already committed. The first commit of the day is <code>0d6c09a</code>, “Add football game learnings report for basketball transfer,” at 7:37 AM Pacific.</p>
+  <p>The football clone lived in gitignored <code>reference/</code>. The learnings report is <code>docs/football-game-learnings.html</code>. That report says the live football Pages site was not opened, and the football tests were not run. Architecture claims came from reading source and the football project’s own docs.</p>
+  <p>Reused rather than reinvented: Three.js <code>^0.188.0</code>, Vite <code>^8.4.6</code>, the MakeHuman <code>player.glb</code>, packed CMU-style clips in <code>public/assets/clips.bin</code> and <code>clips.json</code>, and the football split between a headless simulation and a renderer.</p>
+
+  <h2 id="decisions">3. Design decisions</h2>
+  <h3>Simulation without graphics</h3>
+  <p>Chosen: <code>src/sim/</code> owns rules, ball flight, and AI. <code>src/view/</code> and <code>src/main.js</code> draw. Node tests can step a match with no canvas. Rejected: putting scoring and collision inside Three.js objects. That would have made <code>npm test</code> depend on WebGL.</p>
+  <h3>One ball integrator</h3>
+  <p>Chosen: <code>stepBall</code> in <code>src/sim/ball.js</code> handles gravity, drag, Magnus spin, hardwood bounce, rim torus, backboard, and hoop penetration. Rejected: a separate “arcade shot” animation that ignores the rim. The football study said a basketball game should rebuild ball handling and hoop contact rather than reuse goal-line scoring.</p>
+  <h3>Regulation court, invented clubs</h3>
+  <p>Court size is NBA 94 ft by 50 ft, stored in metres in <code>src/sim/court.js</code>. Clubs are Harbour Lights, Northline, Redcedar, and Ironworks. Player names are invented surnames. No real league branding.</p>
+  <h3>One human, nine computer players</h3>
+  <p>The human controls one athlete. The computer moves the other nine. This copies the football control idea and rejects a full-team coach mode, which was never requested.</p>
+  <h3>Block figures lost</h3>
+  <p>The first playable build used simple bodies. The user rejected that after comparing it with football. Commit <code>84772ad</code> switched to the rigged <code>player.glb</code> and <code>SkeletonUtils.clone</code>. The mesh is still the football kit: long sleeves, football shorts. Socks were later hidden. A basketball-specific body was not built. That is unfinished, not a claim that the kits look like basketball uniforms.</p>
+  <h3>Crowd blocks also lost</h3>
+  <p>The first stands used instanced boxes. A new-player playtest treated that as a visual defect. The crowd became capsules with sphere heads. They are still simple, not rigged spectators.</p>
+  <h3>What was not built</h3>
+  <ul>
+    <li>No physics engine. The integrator stayed custom.</li>
+    <li>No TypeScript, no UI framework.</li>
+    <li>No online multiplayer.</li>
+    <li>No authored basketball mocap. Existing clips were reused, including a header clip for one jump pose.</li>
+    <li>GitHub Pages was first requested, then forbidden, then requested again after the repository became public.</li>
+  </ul>
+
+  <h2>Tech stack and architecture</h2>
+  <table>
+    <tr><th>Piece</th><th>Choice</th></tr>
+    <tr><td>Language</td><td>JavaScript modules, no TypeScript</td></tr>
+    <tr><td>Draw</td><td>Three.js <code>^0.188.0</code></td></tr>
+    <tr><td>Dev server / build</td><td>Vite <code>^8.4.6</code>, port <code>5280</code></td></tr>
+    <tr><td>Simulation rate</td><td>60 Hz, <code>DT = 1/60</code></td></tr>
+    <tr><td>Match clock</td><td>12:00 game time per quarter, 180 real seconds</td></tr>
+    <tr><td>Shot clock</td><td>24 seconds</td></tr>
+    <tr><td>Tests</td><td><code>node --test</code> on ball, rules, and game files</td></tr>
+    <tr><td>Assets</td><td><code>public/assets/player.glb</code>, clips, skin and hair textures</td></tr>
+  </table>
+  <p>Data flow: keyboard → <code>src/input.js</code> → <code>Game.step</code> → ball and player state → <code>src/main.js</code> copies that state onto Three.js objects and the HUD. The same <code>Game</code> class runs in Node for tests and batch matches.</p>
+  <p>Load-bearing files now: <code>src/sim/game.js</code>, <code>src/sim/ball.js</code>, <code>src/sim/ai.js</code>, <code>src/sim/court.js</code>, <code>src/view/players.js</code>, <code>src/view/arena.js</code>, <code>src/main.js</code>, <code>index.html</code>.</p>
+
+  <h2 id="read">4. Making a first match readable</h2>
+  <p>The crux was not “can the ball go through the hoop.” The crux was whether a person who had never seen the game could tell who they were, where the ball was, which basket to attack, and what key to press next.</p>
+  <p>The 3-iteration pass added an on-screen control bar, Rookie as the default, point-guard control, inbound and attack-direction text, and a larger ball. The 10-iteration goal then played again from the menu with only those on-screen cues.</p>
+  <p>Iteration 1 found control jumping from Cho to Brooks to Ishida to Dubois without a Q press, a pile of bodies, a camera that left the inbounder alone on the edge, a ball that disappeared in the pack, and block spectators. The first fix stopped loose-ball auto-switch, widened collision, sent only two players per team at a loose ball, pulled the camera back, added a court map, a ball cone, and people-shaped crowd figures.</p>
+  <p>Later iterations found the inbound camera still too tight, then a rules bug: after a made basket the inbound was placed on the opposite baseline. <code>madeBasket</code> called <code>startInbound(1 - team, -dir * (HALF_L - 0.4), 0)</code>. A home score at the right hoop sent everyone to the left end. The HUD still said “Attack the right basket.” That is why a score screenshot showed the wrong hoop. The fix was <code>dir * (HALF_L - 0.4)</code>, plus a test that the inbound <code>x</code> stays positive after a right-hoop make.</p>
+  <p>A caption-following pass then moved toward the basket before shooting, inbounded with Space, and finished a possession. After 10 playthroughs the remaining defects were football kits and rebound bunches.</p>
+
+  <h2 id="tools">5. Tools and features used</h2>
+  <table>
+    <tr><th>Tool</th><th>What it did in this work</th></tr>
+    <tr><td>Vite</td><td>Served the game on port 5280 and built <code>dist/</code></td></tr>
+    <tr><td>Headless Chrome + CDP</td><td>Played as a new user, read HUD text, saved screenshots under <code>.verify/</code></td></tr>
+    <tr><td><code>npm test</code></td><td>Checked ball, rules, and a short computer match after each fix set</td></tr>
+    <tr><td>Git / GitHub</td><td>Committed and pushed basketball <code>main</code> only</td></tr>
+    <tr><td>CreateGoal / UpdateGoal</td><td>Armed and later closed the 10-iteration playtest goal</td></tr>
+    <tr><td>Puppeteer MCP</td><td>Failed to open a page: “Could not find Chrome (ver. 131.0.6778.108)”</td></tr>
+    <tr><td><code>batch-fetch-details</code></td><td>Failed to write the transcript on the Windows worker</td></tr>
+  </table>
+  <p>No subagents were spawned for the playtest or this journey. The work was done inline. The model named in the session is Grok 4.7.</p>
+
+  <h2>Human-in-the-loop moments</h2>
+  <ul>
+    <li>The user stopped the first Pages plan and required the repository to stay private.</li>
+    <li>The user rejected block players and required rigged figures.</li>
+    <li>The user later said the repository was public and asked for HTML GitHub Pages.</li>
+    <li>The user asked to start the game, then reported that it had not started.</li>
+    <li>The user asked for this journey document.</li>
+  </ul>
+
+  <h2 id="wrong">6. What went wrong, and the fixes</h2>
+  <ol>
+    <li><strong>GitHub Pages 422 while the repository was private.</strong> Pages was skipped. The football repository was left untouched.</li>
+    <li><strong><code>THREE_R</code> was used in <code>src/sim/ball.js</code> without an import.</strong> The constant was imported from <code>src/sim/court.js</code>.</li>
+    <li><strong>A human pass was caught again on the same frame.</strong> A <code>noCatch</code> timer of 0.28 s kept the passer from trapping the ball immediately.</li>
+    <li><strong>The dribble dropped during fast moves.</strong> Catch distance and the dribble impulse were raised.</li>
+    <li><strong>PowerShell rejected a bash heredoc commit.</strong> Verbatim: <code>Missing file specification after redirection operator</code> on <code>git commit -m "$(cat &lt;&lt;'EOF'"</code>. Later commits used a plain <code>-m</code> string.</li>
+    <li><strong>Made-basket inbound used the wrong baseline.</strong> The sign in <code>startInbound</code> was flipped, and a rules test now asserts the inbound stays on the scored end.</li>
+    <li><strong>Inbound formation used attack direction and clamped everyone onto the baseline.</strong> Players are now placed toward midcourt from the inbound spot.</li>
+    <li><strong>The local game URL died between “start the game” and “game not started.”</strong> <code>Invoke-WebRequest http://localhost:5280/</code> returned <code>Unable to connect to the remote server</code>. The old Vite terminal still said <code>status: running</code>, but process 30240 was gone. Vite was started again on <code>127.0.0.1:5280</code>. A later probe returned HTTP 200 and the menu text contained <code>Tip off</code>. Rule: probe the port. Do not trust a stale “running” line.</li>
+    <li><strong>Puppeteer could not launch Chrome 131.</strong> Playtesting used the installed Chrome at <code>C:\Program Files\Google\Chrome\Application\chrome.exe</code> through the DevTools protocol instead.</li>
+    <li><strong>Transcript dump failed on Windows.</strong> This journey says so instead of pretending the live transcript was swept line by line.</li>
+  </ol>
+  <p>Near-miss: a score screenshot that showed the left hoop was almost treated as a camera bug. The HUD still said attack right. The inbound sign error was the actual cause. Another near-miss: HUD <code>innerText</code> kept showing “TIP OFF” after the banner had faded, which looked like a stuck banner until the screenshots were read.</p>
+  <p>Fragility: headless play scripts press keys on timers. A human holding K for a different duration will get a different shot. Rookie threes from too far sometimes still fell, which is why the caption now says to move closer.</p>
+
+  <h2>Costs and limits</h2>
+  <p>No paid API quota was required for the match itself. The playtest goal reported 11m 5s of goal runtime. Headless Chrome matches took about 15 to 45 seconds each. No rate-limit reset date was involved.</p>
+
+  <h2 id="verify">7. Verification</h2>
+  <ul>
+    <li><code>npm test</code> reported 14 passes after the playtest fixes and again after the Pages build change.</li>
+    <li>Playthroughs recorded HUD text and screenshots. The last caption-following match reached inbound, completed Space, and left the home team with the ball.</li>
+    <li>The final play screenshot was copied to <code>media/night-court-playtest-final.png</code>.</li>
+    <li><code>npm run build</code> wrote <code>dist/index.html</code>, the hashed game bundle, <code>player.glb</code>, clips, textures, and both docs HTML files.</li>
+    <li>Not verified at the time of this writing: a live GitHub Pages URL. The repository reported <code>has_pages: false</code> before the Pages workflow was committed. A local Vite serve is not the same claim as a public Pages deploy.</li>
+    <li>Not verified: real phone play, gamepad, or audio by ear.</li>
+  </ul>
+  <p><img src="media/night-court-playtest-final.png" alt="Night Court after a new-player playthrough, score 0-2, inbound completed, home team with the ball"></p>
+
+  <h2>Unfinished business</h2>
+  <ul>
+    <li>Player kits still come from the football rig. The game stands without basketball-specific meshes.</li>
+    <li>Rebound scrums still bunch. Live spacing is better than the first pile, not perfect.</li>
+    <li>Git commit history still showed a personal mailbox at the start of this journey write. File contents no longer contained that address. History rewrite and a force push were not done in the same breath as this document, because that rewrite changes every commit id.</li>
+    <li>GitHub Pages still needed a workflow, a Pages enable call, and a live URL check when this document was started.</li>
+  </ul>
+
+  <h2>Knowledge captured</h2>
+  <p><code>docs/football-game-learnings.html</code> holds the football study. <code>docs/how-to-play.html</code> holds the control table. <code>README.md</code> holds local run steps and, after the public-repo request, the intended play URL. This file is the process record.</p>
+
+  <h2 id="stand">8. Where things stand</h2>
+  <p>Night Court is a playable local 5v5 browser game on <code>main</code>. The last pushed playtest commit before this journey was <code>165f330</code>. The intended public play URL is <a href="https://az9713.github.io/grok-build-basketball-game/">https://az9713.github.io/grok-build-basketball-game/</a>. That URL is only real after Pages is enabled and the workflow deploys <code>dist/</code>.</p>
+  <p>Next options: confirm the Pages deploy, replace the football kits, or loosen rebound spacing. None of those are promised here.</p>
+</main>
+</body>
+</html>

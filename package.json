@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "vite --open --port 5280",
-    "build": "vite build --base=./",
+    "build": "vite build --base=./ && node scripts/copy-docs.mjs",
     "test": "node --test tests/ball.test.mjs tests/rules.test.mjs tests/game.test.mjs",
     "matches": "node tests/batch.mjs 4"
   },

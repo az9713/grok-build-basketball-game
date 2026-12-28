@@ -118,7 +118,7 @@ export class Game {
         p.act = null;
       });
     }
-    if (this.human >= 0) this.ctrl = this.teams[this.human].players[4];
+    if (this.human >= 0) this.ctrl = this.teams[this.human].players[0];
   }
 
   step(input = {}) {

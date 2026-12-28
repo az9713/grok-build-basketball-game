@@ -50,8 +50,8 @@ function setup() {
     return a;
   });
   ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.5, 0.68, 28),
-    new THREE.MeshBasicMaterial({ color: 0xf0a04b, side: THREE.DoubleSide }),
+    new THREE.RingGeometry(0.55, 0.78, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffb020, side: THREE.DoubleSide }),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03;
@@ -115,7 +115,11 @@ function hud(held) {
   if (shootHeld) $('pow').firstChild.style.width = `${Math.min(1, shootHeld / 0.7) * 100}%`;
   const youHave = game.owner && game.owner.t === game.human;
   const theyHave = game.owner && game.owner.t !== game.human;
+  const attack = game.human >= 0 ? game.attack[game.human] : 1;
+  $('dir').textContent = attack > 0 ? 'Attack the right basket' : 'Attack the left basket';
   if (game.state === 'tipoff') $('poss').textContent = 'Tip-off — watch the jump';
+  else if (game.state === 'inbound') $('poss').textContent = game.human === game.inbound?.team ? 'Your inbound' : 'Opponent inbound';
+  else if (game.state === 'freethrow') $('poss').textContent = 'Free throw';
   else if (youHave) $('poss').textContent = game.owner === c ? 'You have the ball' : `Teammate ${game.owner.a.name} has the ball`;
   else if (theyHave) $('poss').textContent = 'Opponent has the ball — press E to steal';
   else $('poss').textContent = 'Loose ball — run to it';
@@ -130,7 +134,7 @@ function hud(held) {
 
 function cameraFollow(dt) {
   const focus = game.ball;
-  const tx = focus.x * 0.55;
+  const tx = ((game.ctrl?.x ?? focus.x) * 0.35) + focus.x * 0.45;
   camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 2.4);
   camera.position.y += (6.1 - camera.position.y) * Math.min(1, dt * 2);
   camera.position.z += (11.2 - camera.position.z) * Math.min(1, dt * 2);

@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Opus 5.6 Football: findings for a basketball game</title>
+<style>
+:root {
+  --bg: #0b0e14;
+  --bg2: #121722;
+  --bg3: #1a2130;
+  --line: #2a3448;
+  --text: #e6edf7;
+  --muted: #9aa8bd;
+  --accent: #f0a04b;
+  --good: #3dcaa6;
+  --warn: #e8b84a;
+  --bad: #e07a7a;
+  --code: #c9d7ee;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 "Segoe UI", system-ui, sans-serif;
+}
+a { color: #8ec8ff; }
+header, main, footer { max-width: 980px; margin: 0 auto; padding: 0 22px; }
+header { padding-top: 36px; padding-bottom: 12px; }
+h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
+h1 em { color: var(--accent); font-style: normal; }
+h2 { margin: 36px 0 12px; font-size: 24px; border-top: 1px solid var(--line); padding-top: 22px; }
+h3 { margin: 22px 0 8px; font-size: 18px; color: #f3f6fb; }
+p, li { color: var(--text); }
+.lead { color: var(--muted); font-size: 17px; }
+.meta { color: var(--muted); font-size: 14px; }
+nav {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 18px;
+  margin: 18px 0 8px;
+}
+nav ol { margin: 0; padding-left: 20px; columns: 2; }
+nav li { margin: 3px 0; }
+code, kbd {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.9em;
+  color: var(--code);
+  background: #0f1520;
+  border: 1px solid #243044;
+  border-radius: 4px;
+  padding: 0 5px;
+}
+pre {
+  background: #0d121b;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow: auto;
+  color: var(--code);
+  font: 13px/1.45 Consolas, "Cascadia Mono", monospace;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 18px;
+  font-size: 14.5px;
+}
+th, td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 8px 8px 0;
+  text-align: left;
+  vertical-align: top;
+}
+th { color: var(--muted); font-weight: 600; }
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 12px 0;
+}
+.good { border-left: 4px solid var(--good); }
+.warn { border-left: 4px solid var(--warn); }
+.bad { border-left: 4px solid var(--bad); }
+.tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #111;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-right: 6px;
+}
+ul { padding-left: 20px; }
+footer { color: var(--muted); font-size: 13px; padding: 28px 22px 48px; }
+@media (max-width: 720px) { nav ol { columns: 1; } }
+</style>
+</head>
+<body>
+<header>
+<p class="meta">Findings report · studied 28 December 2026 · source commit <code>a478f014dcc4b7674dd28dc24b7c180ed78a7d98</code></p>
+<h1>Opus 5.6 Football<br><em>learnings for a basketball game</em></h1>
+<p class="lead">This is a findings report, not a port. It records what the football project actually contains, how the systems fit together, what is strong, what is fragile, and what a basketball game should reuse or leave behind.</p>
+</header>
+<main>
+<nav aria-label="Contents">
+<ol>
+<li><a href="#scope">Scope and method</a></li>
+<li><a href="#what">What the project is</a></li>
+<li><a href="#map">File map</a></li>
+<li><a href="#fit">How the parts connect</a></li>
+<li><a href="#loop">Game loop</a></li>
+<li><a href="#sim">Simulation, ball, rules</a></li>
+<li><a href="#ai">Computer players</a></li>
+<li><a href="#input">Input and controls</a></li>
+<li><a href="#view">Rendering, camera, HUD</a></li>
+<li><a href="#audio">Audio</a></li>
+<li><a href="#assets">Assets and Blender tools</a></li>
+<li><a href="#ui">UI, menus, tests, deploy</a></li>
+<li><a href="#strong">What is strong</a></li>
+<li><a href="#fragile">What is fragile</a></li>
+<li><a href="#bball">Reuse or avoid for basketball</a></li>
+<li><a href="#unclear">Unclear or not verified</a></li>
+</ol>
+</nav>
+
+<h2 id="scope">Scope and method</h2>
+<p>I read the public repository <a href="https://github.com/az9713/opus-5.6-football-game">az9713/opus-5.6-football-game</a> at commit <code>a478f014dcc4b7674dd28dc24b7c180ed78a7d98</code> (27 December 2026, 3:28 PM Pacific). The clone lived only as a gitignored reference folder. I did not run the live game, the Node tests, or Blender. Claims about feel, frame rate, and match averages come from the project’s own <code>README.md</code>, <code>HANDOFF.md</code>, and <code>DEVELOPMENT-JOURNEY.html</code>, and are marked as such.</p>
+<p>The live page named in the README is <a href="https://az9713.github.io/opus-5.6-football-game/">https://az9713.github.io/opus-5.6-football-game/</a>. I did not open it for this report.</p>
+
+<h2 id="what">What the project is</h2>
+<p>Opus 5.6 Football is an 11-against-11 browser football match. The human controls one outfield player at a time. The computer moves everyone else, including both keepers unless a penalty is being defended. Clubs, players, and board sponsors are invented.</p>
+<p>Runtime stack, from <code>package.json</code> and the source imports:</p>
+<ul>
+<li>Three.js <code>^0.188.0</code> for drawing.</li>
+<li>Vite <code>^8.4.6</code> for the local server and the production build.</li>
+<li>Plain JavaScript modules. No TypeScript, no physics engine, no UI framework.</li>
+<li>Node’s built-in test runner for rules and controls.</li>
+</ul>
+<p>The design note in <code>docs/DESIGN.md</code> states the intended split: simulation in <code>src/sim</code> is pure JavaScript, fixed at 60 Hz, seeded, and free of the DOM, so Node can run headless matches. Drawing lives in <code>src/view</code>. <code>src/main.js</code> owns the loop, cameras, HUD, and menus.</p>
+<p>The journey page says the finished program has 10 source files and 801 lines, with many lines several hundred characters long. That compactness is real. It also makes the code hard to scan.</p>
+
+<h2 id="map">File map</h2>
+<table>
+<tr><th>Path</th><th>Role</th></tr>
+<tr><td><code>index.html</code></td><td>Canvas, HUD markup, menu host, dark CSS, phone layout, module entry <code>/src/main.js</code>.</td></tr>
+<tr><td><code>src/main.js</code></td><td>Boot, match setup, frame loop, cameras, replay, HUD, radar, menus, event-to-sound mapping.</td></tr>
+<tr><td><code>src/sim/match.js</code></td><td>Match state, movement, dribble, kicks, tackles, fouls, restarts, clock, human control.</td></tr>
+<tr><td><code>src/sim/ball.js</code></td><td>Ball step, posts, net, path samples, kick solver, ground-pass speed.</td></tr>
+<tr><td><code>src/sim/ai.js</code></td><td>Shape, jobs, press, support, on-ball scoring, keepers, restarts, referee walk.</td></tr>
+<tr><td><code>src/sim/data.js</code></td><td>Formations, six clubs, name pool, squad generator.</td></tr>
+<tr><td><code>src/view/stadium.js</code></td><td>Pitch shader, goals, bowl, crowd, boards, sky, lights, rain, ball mesh.</td></tr>
+<tr><td><code>src/view/players.js</code></td><td>Load GLB and clips, dress one body 23 times, pose from packed clips.</td></tr>
+<tr><td><code>src/view/audio.js</code></td><td>Web Audio crowd and effects; browser speech for commentary.</td></tr>
+<tr><td><code>src/input.js</code></td><td>Keyboard and gamepad into one input object per step.</td></tr>
+<tr><td><code>src/touch.js</code></td><td>Phone stick, three action buttons, taps on the pitch.</td></tr>
+<tr><td><code>public/assets/player.glb</code></td><td>One skinned footballer with kit, hair, faces, LOD meshes.</td></tr>
+<tr><td><code>public/assets/clips.json</code> + <code>clips.bin</code></td><td>Bone list, 30 fps clip index, packed hip and quaternion samples.</td></tr>
+<tr><td><code>public/assets/tex/</code></td><td>Skin, hair, brow, and lash images from MakeHuman assets.</td></tr>
+<tr><td><code>tools/</code></td><td>Blender and Python rebuild pipeline. Needs files that are not in the repo.</td></tr>
+<tr><td><code>tests/</code></td><td>Rule tests, control tests, AI-vs-AI batch, scripted human.</td></tr>
+<tr><td><code>.github/workflows/pages.yml</code></td><td>On push to <code>main</code>: <code>npm ci</code>, tests, build, publish game plus journey page.</td></tr>
+<tr><td><code>README.md</code>, <code>HANDOFF.md</code>, <code>docs/DESIGN.md</code>, <code>DEVELOPMENT-JOURNEY.html</code></td><td>Player guide, session handoff, short design, build history.</td></tr>
+</table>
+<p>There is no <code>vite.config.js</code> in the tree. Vite uses its defaults. The build script is <code>vite build --base=./</code> so GitHub Pages can serve the game from a subfolder.</p>
+<p>Ignored on the football side: <code>node_modules/</code>, <code>dist/</code>, <code>raw/</code>, and <code>.ignore/</code>. <code>HANDOFF.md</code> says <code>raw/</code> holds Blender files that contain a path from the build computer, and those files are not in the repo.</p>
+
+<h2 id="fit">How the parts connect</h2>
+<pre>Blender tools  ->  player.glb + clips.bin/json + textures
+                         |
+                         v
+src/view/players.js  loads and poses bodies
+src/view/stadium.js  builds pitch, goals, crowd, lights
+src/view/audio.js    reacts to match events
+                         ^
+                         | snapshots, events
+src/main.js  frame loop, cameras, HUD, menus
+        | input object each 1/60 s
+        v
+src/input.js + src/touch.js
+        |
+        v
+src/sim/match.js  step()
+   uses src/sim/ai.js, ball.js, data.js</pre>
+<p>The simulation never imports Three.js. The view never decides who has the ball. <code>main.js</code> is the translator: it snapshots match state, interpolates between the last two snapshots, and turns <code>m.events</code> into banners, captions, sounds, and crowd mood.</p>
+<p>Query flags documented in <code>HANDOFF.md</code>: <code>?test</code> exposes <code>window.G</code>; <code>?test&amp;auto&amp;...</code> skips the menu; <code>?phone</code> forces touch; <code>?lite=1</code> or <code>?lite=0</code> sets light graphics. On a coarse pointer, phone mode is automatic and <code>lite</code> defaults on.</p>
+
+<h2 id="loop">Game loop</h2>
+<p><code>src/main.js</code> runs <code>requestAnimationFrame</code>. Each frame:</p>
+<ol>
+<li>Measure <code>dt</code>, capped at 0.1 s. A covered window that drops to about 1 fps is excluded from the fps counter.</li>
+<li>If fps stays under 42, pixel ratio is lowered, down to 0.7.</li>
+<li>Consume one-shot keys in <code>taps</code>: pause, camera, mute, voice, replay.</li>
+<li>If paused, redraw the last snapshot. If a replay is playing, draw from the snapshot buffer.</li>
+<li>Otherwise read input, map phone taps, and accumulate time. While <code>acc &gt;= 1/60</code>, snapshot, call <code>m.step()</code>, store a snapshot every other tick (up to 240), and drain events.</li>
+<li>Interpolate the draw between the previous snapshot and the current state by the leftover accumulator.</li>
+<li>Update camera, control ring, landing marker, crowd mood, stadium tick, HUD, then render.</li>
+</ol>
+<p>The comment in the loop is important: below 60 fps one frame holds several steps. The stick stays for every step. Key presses and releases do not repeat. The journey page records the bug this fixed: at 30 fps the stick was applied only to the first step, so players crawled.</p>
+<p>Match time is not real time. <code>Match.rate</code> is <code>45 * 60 / halfLen</code>, so a 4-minute half still shows a clock that reaches 45:00. Added time is 1 to 3 match minutes, chosen with the seeded RNG.</p>
+<p>A goal waits 4.1 s, then starts a slow replay from the snapshot buffer if enough frames exist. Manual replay is allowed only when play is stopped.</p>
+
+<h2 id="sim">Simulation, ball, rules</h2>
+<h3>Coordinates and constants</h3>
+<p><code>src/sim/ball.js</code> uses metres. Pitch half-length <code>L = 52.5</code>, half-width <code>W = 34</code>, ball radius <code>R = 0.11</code>, goal 3.66 by 2.44, post radius 0.06, step <code>DT = 1/60</code>. Home attacks toward <code>+x</code> in the first half. <code>match.dir</code> flips at half-time.</p>
+<h3>Ball physics</h3>
+<p>There is no Cannon, Ammo, Rapier, or other physics library. One function, <code>step()</code> in <code>ball.js</code>, advances the ball:</p>
+<ul>
+<li>In air: quadratic-looking drag <code>0.013 * speed</code>, Magnus force from spin cross velocity, gravity 9.81, spin decay.</li>
+<li>On grass: rolling loss plus a speed-squared term. Wet grass reduces rolling loss and changes bounce.</li>
+<li>Bounce when <code>y &lt; R</code>: restitution 0.58 if the impact is fast enough, otherwise the ball sits. Spin trades into horizontal speed.</li>
+<li>Posts and bar: sphere-vs-cylinder style bounce with impulse <code>1.62</code>.</li>
+<li>Net: if the ball is inside the goal volume it is slowed and held; if it hits the net from outside it is pushed back.</li>
+</ul>
+<p>The same <code>step()</code> is used for the live ball, for <code>path()</code> samples, for the landing marker in <code>main.js</code>, and inside <code>solve()</code>, which iteratively finds a velocity that arrives at a target after T seconds. Ground passes use <code>groundSpeed()</code>, a separate 1D integration that estimates start speed so the ball arrives at a wanted pace.</p>
+<p>Rule tests check that <code>solve()</code> hits a target within 0.1 m after 60 steps, and that a 20 m ground pass arrives near 6 m/s.</p>
+<h3>Players as movers, not rigid bodies</h3>
+<p><code>Match.move()</code> does not use a physics engine. Each player has a target <code>tx, tz</code> and a wanted speed <code>sp</code>. Acceleration is limited (9.5 with the ball, 11.5 without). Facing turns at a limited rate. After integration, any pair closer than 0.62 m is pushed apart. Sent-off players walk off the touchline.</p>
+<p>Top speed comes from pace, stamina, and, for AI only, difficulty. Stamina falls while sprinting and recovers slowly. The floor is 0.3, not zero.</p>
+<h3>Possession is a state, not a weld</h3>
+<p>When someone owns the ball, <code>dribble()</code> pulls the ball toward a point ahead of the player. Touch length grows with speed and falls with the <code>touch</code> rating. If the ball gets more than 1.7 m away, possession is released. A keeper holding the ball carries it at hand height.</p>
+<p>A loose ball is trapped if a player is within reach, the ball is below 1.45 m, and relative speed is below a skill threshold. Otherwise a close, incoming ball can bounce off the body. Keepers in their box can catch or save. A back-pass flag stops the keeper picking the ball up.</p>
+<h3>Kicks and contact times</h3>
+<p><code>ACT</code> in <code>match.js</code> stores, for each action, total duration, contact time, and busy time. <code>kick()</code> starts a swing. The ball leaves later, in <code>strike()</code>, when the contact time is reached. That is why clip event times in <code>clips.json</code> matter: the drawing code lines the foot up with the same contact moment.</p>
+<p>Human shots use hold time as power. Height is <code>0.35 + power * 2.3</code>, plus an extra lift after power 0.85. <code>HANDOFF.md</code> records a later measurement: from 13 m and 19 m, a 0.3 s hold rarely goes over, while 0.8 s or more almost always does. That measurement is from the football project, not from a run I made.</p>
+<h3>Rules that are actually in the code</h3>
+<p>From <code>match.js</code> and <code>tests/rules.test.mjs</code>:</p>
+<ul>
+<li>Goals and own goals, including a shot that goes in off the keeper counting for the shooter.</li>
+<li>Throw-in, corner, goal kick. The ball is still in play while any part of it is on the line (<code>L + R</code>).</li>
+<li>Offside judged at the kick, with throw-ins exempt. An offside player who then receives or goes for the ball is flagged.</li>
+<li>Fouls, advantage, yellow, second yellow, red, penalty if the foul is in the defender’s box.</li>
+<li>Five substitutions, most tired outfield player, at a stoppage.</li>
+<li>Half-time change of ends. Optional penalty shoot-out if the match must produce a winner.</li>
+</ul>
+<p>README lists what is not in the game: handball, extra time, assistant referees, video review, injuries, indirect free kicks, keeper time limits, chosen substitutes or formations, two-player mode, leagues, careers.</p>
+<h3>Match states</h3>
+<p><code>state</code> is one of <code>play</code>, <code>dead</code>, <code>goal</code>, <code>half</code>, <code>pwait</code>, <code>full</code>. Restarts freeze the ball, place the taker, and wait. If the human does not take a restart within about 12 seconds after it is ready, <code>AI.takeRestart()</code> does it.</p>
+
+<h2 id="ai">Computer players</h2>
+<p>README is explicit: no model runs during the match. <code>src/sim/ai.js</code> is ordinary scoring code. Players do not learn and do not remember the human’s habits.</p>
+<p>Cadence inside <code>Match.step()</code>:</p>
+<ul>
+<li>Every tick: actions, movement, ball, rules.</li>
+<li>Every 6 ticks (10 Hz): <code>AI.team()</code> assigns jobs.</li>
+<li>Every tick: <code>AI.players()</code> chooses a target and speed.</li>
+<li>On-ball decisions use a per-player <code>think</code> timer, about 0.2 to 0.36 s plus a difficulty delay.</li>
+</ul>
+<p>Jobs:</p>
+<ul>
+<li>Loose ball: each player finds the first path sample they can reach. The earliest becomes <code>ball</code>. A second player may <code>cover</code>.</li>
+<li>Opponent on the ball: nearest eligible player <code>press</code>es, the next <code>cover</code>s, the keeper may <code>rush</code> if the carrier is close and no defender is goal-side.</li>
+<li>Defenders without a job mark the most advanced unmarked opponents, blending formation shape with a goal-side mark.</li>
+</ul>
+<p><code>shape()</code> places players from formation coordinates in <code>data.js</code>, then slides that home with the ball and with attack or defence. Set pieces have explicit layouts: kick-off circle, penalty arc, corner clusters, free-kick wall.</p>
+<p>On the ball, <code>carry()</code> scores a shot with <code>xg()</code>, passes and lobs with <code>lane()</code> (chance the lane stays open) times the receiver’s threat, a cross, and nine dribble directions. Noise is added. If nothing beats dribbling, the player keeps the ball.</p>
+<p>Support play samples seven nearby spots and prefers space plus a clear passing lane. Forwards sometimes start a run behind the line. Some of those runs are mistimed on purpose, which is how offsides appear.</p>
+<p>The keeper predicts where a shot will cross the goal plane, waits a reaction time, then shuffles or dives. A computer keeper guesses a side at penalties. Dive contact is checked later in <code>keeperPlane()</code>.</p>
+<p>Difficulty below Professional uses <code>ease = max(0, 1 - diff) * 1.5</code>. AI top speed, marking tightness, first touch, pass error, and press speed all change. The human’s teammates do not get easier or harder with the menu setting.</p>
+<p>The referee is a walking marker in <code>AI.referee()</code>. He follows the ball with an offset and walks to a booked player when showing a card. There are no assistant referees.</p>
+
+<h2 id="input">Input and controls</h2>
+<p><code>src/input.js</code> turns keys and the first connected gamepad into <code>{ mx, mz, sprint, press, release, held }</code>. Axes are screen-relative: the comment says the camera looks along <code>-z</code>, so screen right is <code>+x</code> and screen up is <code>-z</code>. At penalties, <code>main.js</code> remaps the stick because the camera looks along the pitch.</p>
+<p>Keyboard mapping from the code and README:</p>
+<table>
+<tr><th>Action</th><th>Keyboard</th><th>Gamepad bits in <code>input.js</code></th></tr>
+<tr><td>Move</td><td>WASD or arrows</td><td>Left stick, dead zone 0.2</td></tr>
+<tr><td>Sprint</td><td>Shift</td><td>Button 7</td></tr>
+<tr><td>Pass / switch</td><td>Space or J</td><td>Button 0</td></tr>
+<tr><td>Shoot / slide</td><td>K, hold for power</td><td>Button 1</td></tr>
+<tr><td>Lob or cross / standing tackle</td><td>L</td><td>Button 2</td></tr>
+<tr><td>Through ball</td><td>I</td><td>Button 3</td></tr>
+<tr><td>Standing tackle</td><td>U</td><td>Not a separate pad button; X is mapped to lob</td></tr>
+<tr><td>Switch</td><td>Q</td><td>Button 5</td></tr>
+<tr><td>Jockey</td><td>E</td><td>Button 6</td></tr>
+<tr><td>Pause</td><td>Esc or P</td><td>Button 9 adds Escape to taps</td></tr>
+</table>
+<p>README says the gamepad path exists and that no real gamepad was tested. I did not test one either.</p>
+<p>Human control in <code>Match.control()</code>:</p>
+<ul>
+<li>With the ball, control snaps to the owner. Pass, through, lob, and shoot fire on key release.</li>
+<li>Pass target is the teammate nearest the stick direction, via <code>AI.pickMate()</code>. A longer hold looks farther.</li>
+<li>A tapped teammate, from the phone layer, overrides the stick and becomes <code>i.to</code>.</li>
+<li>After a pass, control moves to the receiver. If the stick is still held in the pass direction, the receiver meets the ball instead of running off. A through-ball receiver runs onto <code>m.lead</code>.</li>
+<li>Without the ball, Space or Q switches to the outfield player who can reach the ball soonest. Automatic defence switching is on by default.</li>
+<li>A press made before a restart is ready is stored and fired when the referee is ready.</li>
+</ul>
+<p><code>src/touch.js</code> builds a floating left-side stick. Pushing past the ring sprints. Three buttons change labels with possession: Pass / Shoot / Through, or Switch / Slide / Tackle. A short tap on the pitch is recorded; <code>main.js</code> projects teammates to the screen and picks the nearest within 64 px. Hold longer than 0.28 s and the tap becomes a lob.</p>
+<p>Phone CSS asks the player to turn the device sideways. Going portrait or hiding the tab pauses the match. Fullscreen and orientation lock are attempted and ignored if the browser refuses.</p>
+
+<h2 id="view">Rendering, camera, HUD</h2>
+<h3>Renderer</h3>
+<p><code>main.js</code> creates a WebGL renderer on canvas <code>#c</code>, with shadows, ACES filmic tone mapping, and exposure 1.08. Pixel ratio is capped at 1.5, or 1.25 in lite mode. The camera is a perspective camera with a narrow default field of view of 24 degrees, near 0.3, far 900.</p>
+<h3>Stadium</h3>
+<p><code>src/view/stadium.js</code> builds almost everything in code:</p>
+<ul>
+<li>Pitch: a plane with a custom shader for mow stripes, noise, wear near the goals, painted lines, and wet roughness.</li>
+<li>Near grass: 70,000 instanced blades, or 14,000 in lite mode, shown only when the camera is low. The patch follows the camera.</li>
+<li>Goals: cylinders for posts and bar, plus a net that bulges from a uniform when the ball hits it.</li>
+<li>Bowl: a rounded-rectangle ring swept into two seating tiers, roof, and lamps.</li>
+<li>Crowd: instanced low-poly people, team colours mixed with muted clothes, arms that rise with <code>mood</code> / <code>mood2</code>. Lite fans use fewer triangles.</li>
+<li>Boards with invented sponsors, corner flags, dugouts, sky gradient, fog, hemisphere plus sun, extra night fills, optional rain lines.</li>
+<li>Ball: a sphere with a canvas texture of pentagons and hexagons.</li>
+</ul>
+<p>Night, day, and rain are menu options. Rain also sets <code>wet = 1</code> on the match, which changes ball roll and bounce.</p>
+<h3>Players</h3>
+<p><code>src/view/players.js</code> loads <code>assets/player.glb</code>, <code>clips.json</code>, <code>clips.bin</code>, and the textures. Each of the 22 players plus the referee is a <code>SkeletonUtils</code> clone of the same body.</p>
+<p>Look variation is data, not extra models: height, skin texture, hair mesh, brow, face morph, boot colour, left-footed mirror. Kits are 1024 px canvases drawn at runtime: pattern, number, surname, invented sponsor text <code>NOVA</code>, shorts, socks. If the two clubs’ main colours are too close, the away side uses its alternate kit. Keeper colour is chosen to stay distinct from both shirts.</p>
+<p>LOD: far players show <code>lod_*</code> meshes; near players show the full kit and cast more shadows. The switch uses camera distance and field of view.</p>
+<p>Posing does not use Three.js <code>AnimationMixer</code>. Clips are sampled by hand from the packed float array, blended by speed across walk / jog / run / sprint, mixed toward idle or keeper stance, then mixed toward the current action clip. Contact events in the clip metadata line up with <code>ACT</code> contact times. Heads turn toward the ball unless the action is a dive, slide, tumble, bicycle, backflip, or header. Fingers are curled by a fixed quaternion.</p>
+<p>Standing tackle reuses the pass clip at rate 1.2. The keeper throw reuses the throw-in clip. HANDOFF and the journey page both record those shortcuts.</p>
+<h3>Cameras</h3>
+<p>All camera logic is in <code>main.js</code>, function <code>camera()</code>. There is no separate camera module.</p>
+<ul>
+<li>Play: three modes cycled with C. Heights and distances are <code>[16.5, 47, 23.5]</code>, <code>[25, 56, 26]</code>, and <code>[9, 33, 32]</code>. The focus follows the ball with a velocity lead, clamped on x.</li>
+<li>Menu: a slow orbit around the stadium while a watch-only match runs.</li>
+<li>Penalty: camera behind the taker, or behind the goal if the human is defending.</li>
+<li>Goal: after 0.9 s, a close shot of the scorer.</li>
+<li>Replay: three angles, slow motion at 0.62 or 0.5.</li>
+</ul>
+<p>A small camera shake is applied on goals.</p>
+<h3>HUD</h3>
+<p>Markup lives in <code>index.html</code>. <code>hud()</code> updates the score bug, clock, added-time badge, player card, stamina bar, and a 2D radar. The radar is a canvas, not a Three.js overlay. An orange ring and arrow mark the controlled player. A white ring marks the predicted landing of a high loose ball, using <code>path()</code>. A power bar appears while pass, lob, through, or shoot is held.</p>
+<p>Menus are HTML strings written into <code>#mb</code>: club, side, difficulty, half length, weather, auto-switch, and draw-or-pens. Pause shows the same stats the batch tests care about: possession, shots, xG, passes, corners, offsides, fouls, cards, saves.</p>
+
+<h2 id="audio">Audio</h2>
+<p><code>src/view/audio.js</code> creates sound only after a user gesture, when Kick off calls <code>A.init()</code>. Everything except commentary is synthesised:</p>
+<ul>
+<li>A looping noise bed for the crowd, with gain and filter moving with mood.</li>
+<li>Kick, bounce, post, net, roar, ooh, boo, whistle.</li>
+</ul>
+<p>Commentary uses <code>speechSynthesis</code>, preferring an <code>en-GB</code> voice, then any English voice. Lines are rate-limited unless marked priority. M toggles all sound. V toggles voice. Hiding the tab suspends the audio context.</p>
+<p>The journey page says sound and commentary were never checked by ear, only that they throw no errors.</p>
+
+<h2 id="assets">Assets and Blender tools</h2>
+<p>Runtime assets that the game actually loads:</p>
+<ul>
+<li><code>public/assets/player.glb</code> (about 3.6 MB)</li>
+<li><code>public/assets/clips.bin</code> (about 723 KB) and <code>clips.json</code></li>
+<li>Eleven texture files under <code>public/assets/tex/</code></li>
+</ul>
+<p><code>clips.json</code> lists 31 bones and clips including idle, walk, jog, run, sprint, back, pass, cross, shot, shot2, volley, tumble, backflip, getup, plus authored bicycle, card, catch, cheer, dives, header, keeper stance, slide, throw-in, and mirrored copies of several kicks and dives.</p>
+<p>Rebuild path, from <code>tools/build_all.sh</code> and HANDOFF:</p>
+<ol>
+<li><code>tools/build_player.py</code> in headless Blender with MPFB: one MakeHuman body, CMU-named rig, kit cut from the body, face shape keys, LOD.</li>
+<li><code>tools/author_moves.py</code>: IK controls, ten hand-posed moves.</li>
+<li><code>tools/retarget.py</code>: CMU BVH onto that skeleton, pack <code>clips.bin</code>.</li>
+<li><code>tools/sheet.py</code> and <code>tools/survey.py</code>: contact sheets and foot-strike timing, used while choosing recordings.</li>
+</ol>
+<p>README and HANDOFF both say the Blender sources and raw recordings are not in the repo, so <code>tools/</code> cannot be rerun from a clean clone. Licences named in the README: MIT for the game code, CMU mocap for recorded movement, CC0 for MakeHuman body and textures, MIT for Three.js and Vite. Blender and MPFB are build tools only.</p>
+<p>I did not inspect the binary GLB or clip buffer beyond the JSON index and the loader code.</p>
+
+<h2 id="ui">UI, menus, tests, deploy</h2>
+<p>Local run, from README: Node 22, <code>npm install</code>, <code>npm start</code>, which opens port 5270. <code>npm run phone</code> builds and serves on the LAN. <code>npm test</code> runs <code>tests/rules.test.mjs</code> and <code>tests/human.test.mjs</code>. README says that is 30 tests: 18 rule tests and 12 control tests. I counted the <code>test(</code> calls: 18 in the rules file, 12 in the human file. <code>npm run matches</code> runs <code>tests/batch.mjs</code> for 6 AI-vs-AI matches by default. <code>tests/play.mjs</code> is a scripted human, not part of <code>npm test</code>.</p>
+<p>The tests are a useful pattern: they construct a <code>Match</code>, place players, step the sim, and assert rules or control outcomes. Two tests play full matches with random keys or taps and only check that the ball stays finite and the match reaches full time.</p>
+<p>GitHub Pages workflow: Node 22, <code>npm ci</code>, <code>npm test</code>, <code>npm run build</code>, copy the journey HTML into <code>dist/</code>, deploy. HANDOFF says the run for commit <code>332f82e</code> passed. I did not re-run CI.</p>
+<p>HANDOFF also warns: do not run <code>npm ci</code> while the Vite server is running, because it deleted part of <code>node_modules</code> on the build machine. Chrome slows a covered window to about 1 fps, so fps checks need the window in front.</p>
+
+<h2 id="strong">What is strong</h2>
+<div class="card good">
+<p><span class="tag">Architecture</span> The sim/view split is the most reusable idea in the repo. Rules, AI, and ball flight can run in Node with a seed. Drawing, sound, and menus stay outside. That made tests and batch matches possible.</p>
+</div>
+<div class="card good">
+<p><span class="tag">Ball</span> One integrator for flight, aim, preview path, and landing marker. The journey page is right that two formulas would drift. <code>solve()</code> pays for that with a short iterative search.</p>
+</div>
+<div class="card good">
+<p><span class="tag">Determinism</span> Fixed 60 Hz plus a seeded generator. The rule test “same seed gives the same match” checks this. A basketball sim would want the same property.</p>
+</div>
+<div class="card good">
+<p><span class="tag">Presentation loop</span> Snapshot interpolation, event drain, replay buffer, and a HUD that reads match state rather than owning it. The control ring, radar, and power bar are small and clear.</p>
+</div>
+<div class="card good">
+<p><span class="tag">One body, many kits</span> Twenty-two clones of one GLB, with canvas kits and look fields, keeps load and memory down. LOD and lite crowd meshes show an eye on fill rate.</p>
+</div>
+<div class="card good">
+<p><span class="tag">Procedural venue</span> Pitch, stadium, crowd, boards, ball, and weather are code. A basketball arena could follow the same “no downloaded stadium” rule.</p>
+</div>
+<div class="card good">
+<p><span class="tag">Phone control idea</span> One controlled player, auto-switch in defence, tap-to-pass, buttons that change job with possession. The problem of “who am I?” is handled in the sim, not only in the overlay.</p>
+</div>
+<div class="card good">
+<p><span class="tag">Honest docs</span> README, HANDOFF, and the journey page record missing tests, the xG mismatch, unreadability of dense lines, and the lack of a human playtest. That is useful source material.</p>
+</div>
+
+<h2 id="fragile">What is fragile</h2>
+<div class="card bad">
+<p><span class="tag">Unreadable density</span> Core files pack whole systems onto few lines. <code>match.js</code> is 267 lines and about 33 KB. A later basketball project should keep the architecture and drop the packing.</p>
+</div>
+<div class="card bad">
+<p><span class="tag">No human playtest</span> The journey page calls this the largest process gap. Scripted players and screenshots do not measure fun, pass aim, or camera comfort.</p>
+</div>
+<div class="card bad">
+<p><span class="tag">Scoring vs xG</span> HANDOFF and the journey page say teams score about three times expected goals, cause unknown. Either finishing is too easy or <code>xg()</code> is too low. I did not remeasure.</p>
+</div>
+<div class="card bad">
+<p><span class="tag">Dribble model</span> The ball is steered toward a lead point. It is not a series of foot contacts with independent bounce. That can look acceptable for football from a TV camera. It is the wrong model for basketball.</p>
+</div>
+<div class="card bad">
+<p><span class="tag">Contact is timed, not physical</span> Kicks, headers, and tackles fire at authored times and distances. There is no continuous player-ball collision mesh. Fast balls can still be trapped by a skill check. That is tunable, and also easy to make feel sticky or loose.</p>
+</div>
+<div class="card bad">
+<p><span class="tag">Asset rebuild is not portable</span> Without <code>raw/</code>, MakeHuman assets, Blender, and MPFB, the player pipeline cannot run. The shipped GLB and clips are the real deliverable.</p>
+</div>
+<div class="card warn">
+<p><span class="tag">Clip gaps</span> Standing tackle and keeper throw reuse other clips. Hand-posed dives and slides are admitted to be less natural than mocap.</p>
+</div>
+<div class="card warn">
+<p><span class="tag">Untested surfaces</span> Real phone, real gamepad, integrated GPU, sound by ear, and the portrait auto-pause. Gamepad mapping also leaves standing tackle without its own button; X is lob.</p>
+</div>
+<div class="card warn">
+<p><span class="tag">Known odd bugs</span> Escape once opened the main menu instead of pause; not reproduced. Menu id clash on <code>me</code> once stole control after kick-off; HANDOFF says that was fixed, and the current <code>index.html</code> uses <code>id="me"</code> only for the player card. I did not retest the menu.</p>
+</div>
+<div class="card warn">
+<p><span class="tag">AI ceiling</span> README states the limit: no long-term plan, no adaptation. Hand-tuned numbers were tested mainly with AI-vs-AI and a scripted human.</p>
+</div>
+<div class="card warn">
+<p><span class="tag">Camera-relative input</span> Stick axes assume a side camera. Penalty view already needed a remap. A basketball camera that swings behind the play would need the same care, or a world-space stick.</p>
+</div>
+
+<h2 id="bball">Reuse or avoid for basketball</h2>
+<p>This section is transfer advice. It is not a basketball design, and it does not claim the football code already does basketball.</p>
+<h3>Reuse</h3>
+<ul>
+<li>Keep simulation in plain JS at 60 Hz, with a seed, and keep Three.js in a view layer. Headless 5-on-5 possessions will be as useful as the football batch matches.</li>
+<li>Keep one ball integrator for live flight, shot preview, and rebound prediction. Add hoop, backboard, and rim as extra collision tests inside that same stepper.</li>
+<li>Keep the input object: axes, sprint or turbo, press, release, hold time. Basketball still wants charge shots, pass lead, and a switch key.</li>
+<li>Keep “you control one player, the computer fills the other nine” only if the basketball game is also a team match. Auto-switch on defence is even more important on a small court, because the ball changes hands faster.</li>
+<li>Keep snapshot interpolation, event lists, and a short replay buffer. A made basket wants the same celebration-plus-replay beat.</li>
+<li>Keep canvas-drawn kits or jerseys on one body. Five or ten players is easier than twenty-two, but the clone-and-recolor path still fits.</li>
+<li>Keep procedural court, hoop, stands, and crowd. Court lines belong in a shader or canvas texture, as the football pitch lines do.</li>
+<li>Keep synthesised bounce, swish, rim, crowd, and whistle. Basketball needs a louder, more frequent bounce than football.</li>
+<li>Keep tests that place players, step the sim, and assert rules: out of bounds, shot clock, fouls, made basket, possession change.</li>
+<li>Keep the phone idea of tap-to-target, if the game ships on touch. Passing to a cutter is the basketball form of tap-to-pass.</li>
+<li>Keep lite graphics for phones: lower pixel ratio, fewer crowd triangles, cheaper shadows.</li>
+</ul>
+<h3>Avoid or replace</h3>
+<ul>
+<li>Do not reuse football rules: offside, throw-ins, corners, goal kicks, the 105 by 68 m pitch, or the 11-a-side formation tables in <code>data.js</code>.</li>
+<li>Do not reuse the football dribble. Basketball needs a ball that leaves the hand, hits the floor, and returns, with gather, crossover, and a live dribble that can be stolen.</li>
+<li>Do not reuse <code>GOAL_W</code> / <code>GOAL_H</code> and the football net. A hoop is a ring at about 3.05 m, with backboard and rim bounce, and a made basket is a downward passage through the ring, not a ball crossing a goal line.</li>
+<li>Do not reuse football keeper logic, dive clips, or the penalty camera remap as-is. Basketball shot contests are jumps, closeouts, and blocks.</li>
+<li>Do not reuse slide tackles, headers, throw-in poses, or offside runs. New clips would be needed: dribble, jump shot, layup, rebound, box-out. The current mocap set is football kicks and runs.</li>
+<li>Do not reuse the side TV camera as the only view without checking. A full football pitch needs a high wide camera. A basketball court is smaller; a lower sideline or baseline camera may read better. Whatever camera is chosen, stick axes must match it.</li>
+<li>Do not copy the packed one-line style. The football architecture is the lesson. The packing is a maintenance cost.</li>
+<li>Do not assume the shipped player pipeline can be rebuilt. If basketball needs new moves, plan either new authored clips or a different body path.</li>
+<li>Do not treat AI-vs-AI scorelines as proof the game is fun. The football project itself says a person still needs to play.</li>
+</ul>
+<h3>What basketball must add that this repo does not have</h3>
+<ul>
+<li>A bouncing dribble with hand height, gather, and travel / double-dribble rules if those rules are in scope.</li>
+<li>Jump, hang time, and a shot that can be blocked in the air.</li>
+<li>Rebound contests after a miss, including tip-ins.</li>
+<li>A shot clock, period clock, and possession arrow or jump ball, depending on the ruleset chosen later.</li>
+<li>Help defence, closeouts, and screens. Football’s press / cover / mark jobs are a starting vocabulary, not a finished basketball AI.</li>
+<li>Court dimensions, three-point arc, key, and free-throw line. None of those exist in this repo.</li>
+</ul>
+<div class="card warn">
+<p>The football ball radius, gravity, drag, and Magnus numbers are tuned for a size-5 football on grass. They are a template for “one stepper”, not numbers to paste into a basketball.</p>
+</div>
+
+<h2 id="unclear">Unclear or not verified</h2>
+<ul>
+<li>I did not run <code>npm start</code>, <code>npm test</code>, or the live GitHub Pages build. Test counts match the files; pass/fail on this machine is unknown.</li>
+<li>I did not watch a match, so I cannot judge animation quality, camera comfort, or audio.</li>
+<li>I did not decode <code>player.glb</code> or <code>clips.bin</code>. Clip names and timings come from <code>clips.json</code> and the loader.</li>
+<li>Gamepad behaviour is implemented in <code>input.js</code> and documented as untested by the football project. Standing tackle on a pad is unclear: README lists X for both lob and standing tackle, while <code>input.js</code> maps button 2 only to <code>lob</code>. In <code>match.js</code>, a standing tackle can start from <code>press.tackle</code> or <code>press.lob</code>, so the pad may still tackle through the lob button. I did not confirm that in play.</li>
+<li>The xG mismatch, the unreproduced Escape bug, and the shot-height measurements are the football project’s own reports.</li>
+<li><code>package.json</code> asks for Three.js <code>^0.188.0</code> and Vite <code>^8.4.6</code>. I did not inspect the lockfile versions beyond noting that <code>package-lock.json</code> exists.</li>
+<li>The journey page is 1.7 MB, mostly embedded pictures. I read its text sections. I did not treat the pictures as extra evidence beyond what the captions and surrounding text say.</li>
+</ul>
+
+<h2>Bottom line</h2>
+<p>Opus 5.6 Football is a complete, compact browser match: seeded 60 Hz simulation, custom ball flight, utility AI, Three.js presentation, synthesised audio, and a phone overlay. The architecture is the part worth carrying into basketball. The football rules, pitch camera assumptions, kinematic dribble, and goal-line scoring are not. A basketball game should keep the split, the tests, the one ball stepper, and the one-player control scheme, then rebuild ball handling, hoop contact, and court rules from scratch.</p>
+</main>
+<footer>
+Source studied: <a href="https://github.com/az9713/opus-5.6-football-game">github.com/az9713/opus-5.6-football-game</a> at <code>a478f01</code>. This report lives in the basketball repository and does not modify the football project.
+</footer>
+</body>
+</html>

@@ -72,7 +72,7 @@
   <p>Standing constraints that shaped the work: stay inside the basketball folder; do not modify <code>az9713/opus-5.6-football-game</code>; customer-facing docs are HTML; the later Pages request overrode the earlier “do not enable Pages” instruction after the user said the repository was public.</p>
 
   <h2 id="start">2. Cold start — a study repo, then a game</h2>
-  <p>Minute zero of the later playtest turns found <code>main</code> at <code>59f10e9</code>, Vite already serving <code>http://localhost:5280/</code>, and a previous 3-iteration new-player pass already committed. The first commit of the day is <code>0d6c09a</code>, “Add football game learnings report for basketball transfer,” at 7:37 AM Pacific.</p>
+  <p>Minute zero of the later playtest turns found <code>main</code> at the commit that made the basketball easier to see, Vite already serving <code>http://localhost:5280/</code>, and a previous 3-iteration new-player pass already committed. The first commit of the day is <code>88493b8</code>, “Add football game learnings report for basketball transfer,” at 7:37 AM Pacific. Older commit ids in this repository were rewritten when personal commit mailboxes were replaced with the GitHub privacy address.</p>
   <p>The football clone lived in gitignored <code>reference/</code>. The learnings report is <code>docs/football-game-learnings.html</code>. That report says the live football Pages site was not opened, and the football tests were not run. Architecture claims came from reading source and the football project’s own docs.</p>
   <p>Reused rather than reinvented: Three.js <code>^0.188.0</code>, Vite <code>^8.4.6</code>, the MakeHuman <code>player.glb</code>, packed CMU-style clips in <code>public/assets/clips.bin</code> and <code>clips.json</code>, and the football split between a headless simulation and a renderer.</p>
 
@@ -86,7 +86,7 @@
   <h3>One human, nine computer players</h3>
   <p>The human controls one athlete. The computer moves the other nine. This copies the football control idea and rejects a full-team coach mode, which was never requested.</p>
   <h3>Block figures lost</h3>
-  <p>The first playable build used simple bodies. The user rejected that after comparing it with football. Commit <code>84772ad</code> switched to the rigged <code>player.glb</code> and <code>SkeletonUtils.clone</code>. The mesh is still the football kit: long sleeves, football shorts. Socks were later hidden. A basketball-specific body was not built. That is unfinished, not a claim that the kits look like basketball uniforms.</p>
+  <p>The first playable build used simple bodies. The user rejected that after comparing it with football. Commit <code>dbedf0e</code> switched to the rigged <code>player.glb</code> and <code>SkeletonUtils.clone</code>. The mesh is still the football kit: long sleeves, football shorts. Socks were later hidden. A basketball-specific body was not built. That is unfinished, not a claim that the kits look like basketball uniforms.</p>
   <h3>Crowd blocks also lost</h3>
   <p>The first stands used instanced boxes. A new-player playtest treated that as a visual defect. The crowd became capsules with sphere heads. They are still simple, not rigged spectators.</p>
   <h3>What was not built</h3>
@@ -176,7 +176,7 @@
   <ul>
     <li>Player kits still come from the football rig. The game stands without basketball-specific meshes.</li>
     <li>Rebound scrums still bunch. Live spacing is better than the first pile, not perfect.</li>
-    <li>Git commit history still showed a personal mailbox at the start of this journey write. File contents no longer contained that address. History rewrite and a force push were not done in the same breath as this document, because that rewrite changes every commit id.</li>
+    <li>Tracked files did not contain a personal mailbox or a local user path. Commit metadata did. Those commit emails were rewritten to the GitHub privacy address. That rewrite changed every commit id.</li>
     <li>GitHub Pages is live. A browser playthrough of the public URL was not repeated after deploy; the live check was HTTP status and asset presence.</li>
   </ul>
 
@@ -184,7 +184,7 @@
   <p><code>docs/football-game-learnings.html</code> holds the football study. <code>docs/how-to-play.html</code> holds the control table. <code>README.md</code> holds local run steps and, after the public-repo request, the intended play URL. This file is the process record.</p>
 
   <h2 id="stand">8. Where things stand</h2>
-  <p>Night Court is a playable 5v5 browser game on <code>main</code>. Play it at <a href="https://az9713.github.io/grok-build-basketball-game/">https://az9713.github.io/grok-build-basketball-game/</a>. The README Play link points at that URL. This journey is at <a href="https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html">https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html</a>.</p>
+  <p>Night Court is a playable 5v5 browser game on <code>main</code>. Play it at <a href="https://az9713.github.io/grok-build-basketball-game/">https://az9713.github.io/grok-build-basketball-game/</a>. The README Play link points at that URL. This journey is at <a href="https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html">https://az9713.github.io/grok-build-basketball-game/DEVELOPMENT-JOURNEY.html</a>. After the email rewrite, <code>main</code> has to be force-pushed so GitHub matches the cleaned history.</p>
   <p>Next options: confirm the Pages deploy, replace the football kits, or loosen rebound spacing. None of those are promised here.</p>
 </main>
 </body>

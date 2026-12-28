@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DT } from './sim/court.js';
+import { DT, HALF_L, HALF_W } from './sim/court.js';
 import { Game, TEAMS } from './sim/game.js';
 import { buildArena, ballMesh } from './view/arena.js';
 import { Athlete, load } from './view/players.js';
@@ -31,6 +31,7 @@ let acc = 0;
 let last = performance.now();
 let conf = { a: 0, b: 1, diff: 0.75, human: 0 };
 let ballMark;
+let ballBeacon;
 let bannerTimer;
 
 function setup() {
@@ -63,6 +64,11 @@ function setup() {
   ballMark.rotation.x = -Math.PI / 2;
   ballMark.position.y = 0.04;
   scene.add(ballMark);
+  ballBeacon = new THREE.Mesh(
+    new THREE.ConeGeometry(0.16, 0.34, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c4 }),
+  );
+  scene.add(ballBeacon);
   $('n0').textContent = game.teams[0].club.code;
   $('n1').textContent = game.teams[1].club.code;
   $('hud').hidden = false;
@@ -82,6 +88,7 @@ function events() {
     if (e.type === 'rim') A.play('rim');
     if (e.type === 'board') A.play('board');
     if (e.type === 'whistle' || e.type === 'foul') A.play('whistle');
+    if (e.type === 'shot') banner(e.three ? 'THREE' : 'SHOT', e.p.a.name);
     if (e.type === 'score') {
       A.play('swish');
       A.play('score');
@@ -89,6 +96,7 @@ function events() {
     }
     if (e.type === 'steal') banner('STEAL', e.p.a.name);
     if (e.type === 'block') banner('BLOCK', e.p.a.name);
+    if (e.type === 'rebound') banner('REBOUND', e.p.a.name);
     if (e.type === 'foul') banner('FOUL', e.p.a.name);
     if (e.type === 'turnover') banner('TURNOVER', e.why || '');
     if (e.type === 'tip') banner('TIP OFF', e.p.a.name);
@@ -123,22 +131,61 @@ function hud(held) {
   else if (youHave) $('poss').textContent = game.owner === c ? 'You have the ball' : `Teammate ${game.owner.a.name} has the ball`;
   else if (theyHave) $('poss').textContent = 'Opponent has the ball — press E to steal';
   else $('poss').textContent = 'Loose ball — run to it';
-  if (game.state === 'play' && youHave) $('cap').textContent = 'Space pass · Hold K and release to shoot · L gather';
+  if (game.state === 'play' && youHave) {
+    const hoop = game.hoop(game.human);
+    const far = c && Math.hypot(c.x - hoop.x, c.z - hoop.z) > 8.5;
+    $('cap').textContent = far
+      ? 'Move closer to the basket, then hold K and release to shoot'
+      : 'Space pass · Hold K and release to shoot · L gather';
+  }
   else if (game.state === 'play' && theyHave) $('cap').textContent = 'Defend: E steal · Q switch · F jump';
   else if (game.state === 'play') $('cap').textContent = 'Loose ball: run to it';
   else if (game.state === 'inbound') $('cap').textContent = game.human === game.inbound?.team ? 'Inbound — press Space to pass' : 'Opponent inbound';
   else if (game.state === 'freethrow') $('cap').textContent = 'Free throw — hold K, then release';
   else if (game.state === 'tipoff') $('cap').textContent = 'Tip-off';
   else $('cap').textContent = '';
+  drawRadar();
+}
+
+function drawRadar() {
+  const canvas = $('radar');
+  if (!canvas || !game) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#475569';
+  ctx.strokeRect(4, 4, w - 8, h - 8);
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 4);
+  ctx.lineTo(w / 2, h - 4);
+  ctx.stroke();
+  const px = (x) => 4 + ((x + HALF_L) / (HALF_L * 2)) * (w - 8);
+  const pz = (z) => 4 + ((z + HALF_W) / (HALF_W * 2)) * (h - 8);
+  for (const p of game.all) {
+    ctx.fillStyle = p.t === 0 ? '#60a5fa' : '#fb7185';
+    ctx.beginPath();
+    ctx.arc(px(p.x), pz(p.z), p === game.ctrl ? 4 : 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(px(game.ball.x), pz(game.ball.z), 2.6, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function cameraFollow(dt) {
   const focus = game.ball;
-  const tx = ((game.ctrl?.x ?? focus.x) * 0.35) + focus.x * 0.45;
+  const inbound = game.state === 'inbound';
+  const tx = inbound
+    ? (game.inbound?.taker?.x ?? focus.x) * 0.62
+    : ((game.ctrl?.x ?? focus.x) * 0.35) + focus.x * 0.45;
+  const tz = inbound ? 0 : ((game.ctrl?.z ?? focus.z) * 0.25) + focus.z * 0.35;
   camera.position.x += (tx - camera.position.x) * Math.min(1, dt * 2.4);
-  camera.position.y += (6.1 - camera.position.y) * Math.min(1, dt * 2);
-  camera.position.z += (11.2 - camera.position.z) * Math.min(1, dt * 2);
-  camera.lookAt(focus.x * 0.5, 1.25, focus.z * 0.2);
+  camera.position.y += ((inbound ? 10.2 : 7.4) - camera.position.y) * Math.min(1, dt * 2);
+  camera.position.z += ((inbound ? 17.5 : 13.4) - camera.position.z) * Math.min(1, dt * 2);
+  camera.lookAt(inbound ? tx * 0.7 : tx * 0.55, 1.15, inbound ? 0 : tz * 0.25);
 }
 
 function frame(now) {
@@ -167,6 +214,9 @@ function frame(now) {
   if (ballMark) {
     ballMark.position.x = game.ball.x;
     ballMark.position.z = game.ball.z;
+  }
+  if (ballBeacon) {
+    ballBeacon.position.set(game.ball.x, game.ball.y + 0.55, game.ball.z);
   }
   game.all.forEach((p, i) => bodies[i].update({
     ...p,

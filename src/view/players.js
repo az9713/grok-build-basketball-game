@@ -73,7 +73,7 @@ function jerseyTexture(club, player) {
   g.fillRect(0, 0, 512, 300);
   g.fillStyle = club.secondary;
   g.fillRect(0, 300, 512, 120);
-  g.fillStyle = club.primary;
+  g.fillStyle = club.secondary;
   g.fillRect(0, 420, 512, 92);
   g.fillStyle = club.secondary;
   g.font = 'bold 92px Arial';
@@ -135,7 +135,12 @@ export class Athlete {
 
     for (const [name, mesh] of Object.entries(this.parts)) {
       let mat = null;
-      if (/shirt|shorts|socks|lod_kit/.test(name)) mat = kit;
+      if (/socks/.test(name)) {
+        mesh.removeFromParent();
+        delete this.parts[name];
+        continue;
+      }
+      if (/shirt|shorts|lod_kit/.test(name)) mat = kit;
       else if (/boots/.test(name)) mat = boots;
       else if (/skin/.test(name)) mat = skin;
       else if (name === 'eyes') mat = eye;

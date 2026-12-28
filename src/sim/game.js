@@ -194,10 +194,6 @@ export class Game {
     if (this.owner && this.owner.t === this.human && this.owner !== this.ctrl && !this.shot) {
       this.ctrl = this.owner;
     }
-    if (!this.owner && this.human >= 0) {
-      const near = AI.bestSwitch(this, this.human, null);
-      if (near && dist(near, this.ball) + 0.6 < dist(this.ctrl, this.ball)) this.ctrl = near;
-    }
   }
 
   jump(p) {
@@ -310,8 +306,8 @@ export class Game {
         const dx = q.x - p.x;
         const dz = q.z - p.z;
         const d = hyp(dx, dz);
-        if (d < 0.7 && d > 1e-4) {
-          const k = ((0.7 - d) / d) * 0.5;
+        if (d < 1.28 && d > 1e-4) {
+          const k = ((1.28 - d) / d) * 0.62;
           p.x -= dx * k;
           p.z -= dz * k;
           q.x += dx * k;
@@ -476,8 +472,10 @@ export class Game {
     if (this.shot && this.shot.t !== best.t) this.stats[best.t].reb += 1;
     if (this.shot && this.shot.t === best.t) this.stats[best.t].reb += 1;
     const offensive = this.shot && best.t === this.shot.t;
+    const missed = this.shot;
     this.giveBall(best, false);
-    if (this.shot) {
+    if (missed) {
+      this.ev('rebound', { p: best, offensive });
       this.shotClock = offensive ? Math.max(this.shotClock, 14) : 24;
       this.shot = null;
     } else if (this.lastTouch && this.lastTouch.t !== best.t) {
@@ -602,6 +600,16 @@ export class Game {
     const taker = this.teams[team].players[0];
     taker.x = x;
     taker.z = z;
+    const dir = this.attack[team];
+    const spots = [[-6, -6], [-6, 6], [-10, -2], [-10, 2]];
+    this.teams[team].players.slice(1).forEach((p, i) => {
+      p.x = clamp(x - dir * (4 + i), -HALF_L + 1, HALF_L - 1);
+      p.z = clamp(spots[i][1], -HALF_W + 1, HALF_W - 1);
+    });
+    this.teams[1 - team].players.forEach((p, i) => {
+      p.x = clamp(x - dir * (5.5 + i * 0.4), -HALF_L + 1, HALF_L - 1);
+      p.z = clamp((i - 2) * 2.4, -HALF_W + 1, HALF_W - 1);
+    });
     this.inbound = { team, taker, x, z };
     this.possession = team;
     this.shotClock = 24;

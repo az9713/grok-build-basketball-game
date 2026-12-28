@@ -4,10 +4,10 @@ import { clamp, dist, hyp } from './rng.js';
 
 const OFFENSE_SPOTS = [
   [0.42, 0],
-  [0.55, -0.62],
-  [0.55, 0.62],
-  [0.28, -0.38],
-  [0.22, 0.38],
+  [0.62, -0.82],
+  [0.62, 0.82],
+  [0.22, -0.55],
+  [0.18, 0.55],
 ];
 
 export function think(game) {
@@ -22,7 +22,21 @@ export function think(game) {
     if (game.owner === p) onBall(game, p);
     else if (game.owner && game.owner.t === p.t) offense(game, p);
     else defense(game, p);
+    spread(game, p);
   }
+}
+
+function spread(game, p) {
+  for (const q of game.teams[p.t].players) {
+    if (q === p) continue;
+    const d = dist(p, q);
+    if (d < 2.1 && d > 0.05) {
+      p.tx += ((p.x - q.x) / d) * 1.4;
+      p.tz += ((p.z - q.z) / d) * 1.4;
+    }
+  }
+  p.tx = clamp(p.tx, -HALF_L + 0.8, HALF_L - 0.8);
+  p.tz = clamp(p.tz, -HALF_W + 0.8, HALF_W - 0.8);
 }
 
 function humanMove(game, p) {
@@ -74,10 +88,10 @@ function offense(game, p) {
   const spot = OFFENSE_SPOTS[p.i];
   const hoop = hoopX(dir);
   p.tx = hoop - dir * (8.5 - spot[0] * 10);
-  p.tz = spot[1] * 6.2;
+  p.tz = spot[1] * 8.2;
   if (game.owner) {
-    p.tx += (game.owner.x - p.tx) * 0.12;
-    p.tz += (game.owner.z - p.tz) * 0.18;
+    p.tx += (game.owner.x - p.tx) * 0.04;
+    p.tz += (game.owner.z - p.tz) * 0.05;
   }
   p.sp = 4.8;
   if (!game.owner) chaseLoose(game, p);
@@ -88,8 +102,8 @@ function defense(game, p) {
   const ball = game.owner || game.ball;
   const hoop = game.hoop(1 - p.t);
   const hx = hoop.x;
-  p.tx = mark.x + (hx - mark.x) * 0.18;
-  p.tz = mark.z * 0.86;
+  p.tx = mark.x + (hx - mark.x) * 0.22;
+  p.tz = mark.z * 0.92 + Math.sign(mark.z || 1) * 0.55;
   if (game.owner && game.owner.i === p.i) {
     p.tx = game.owner.x + (hx - game.owner.x) * 0.22;
     p.tz = game.owner.z;
@@ -105,6 +119,15 @@ function defense(game, p) {
 function chaseLoose(game, p) {
   const samples = path(game.ball, 1.6, 5);
   const land = samples.find((s) => s.y < 1.4) || game.ball;
+  const mates = game.teams[p.t].players
+    .slice()
+    .sort((a, b) => dist(a, land) - dist(b, land));
+  if (mates[0] !== p && mates[1] !== p) {
+    p.tx = p.x + (land.x - p.x) * 0.15;
+    p.tz = p.z + (land.z - p.z) * 0.15;
+    p.sp = 3.4;
+    return;
+  }
   p.tx = land.x;
   p.tz = land.z;
   p.sp = 6.6;

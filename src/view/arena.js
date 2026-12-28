@@ -123,9 +123,14 @@ function addStands(scene) {
     s.position.set(0, 1.6, z);
     scene.add(s);
   }
-  const crowd = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.28, 0.7, 0.22),
+  const bodies = new THREE.InstancedMesh(
+    new THREE.CapsuleGeometry(0.16, 0.42, 3, 6),
     new THREE.MeshLambertMaterial({ color: 0xffffff }),
+    280,
+  );
+  const heads = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.13, 8, 6),
+    new THREE.MeshLambertMaterial({ color: 0xc4a484 }),
     280,
   );
   const m = new THREE.Matrix4();
@@ -134,12 +139,16 @@ function addStands(scene) {
     const side = i < 140 ? -1 : 1;
     const x = ((i % 28) - 13.5) * 1.05;
     const row = Math.floor((i % 140) / 28);
-    m.makeTranslation(x, 2.3 + row * 0.35, side * (HALF_W + 2.2 + row * 0.4));
-    crowd.setMatrixAt(i, m);
+    const y = 2.15 + row * 0.35;
+    const z = side * (HALF_W + 2.2 + row * 0.4);
+    m.makeTranslation(x, y, z);
+    bodies.setMatrixAt(i, m);
+    m.makeTranslation(x, y + 0.42, z);
+    heads.setMatrixAt(i, m);
     color.setHSL((i * 0.07) % 1, 0.35, 0.45);
-    crowd.setColorAt(i, color);
+    bodies.setColorAt(i, color);
   }
-  scene.add(crowd);
+  scene.add(bodies, heads);
 }
 
 function addLights(scene) {

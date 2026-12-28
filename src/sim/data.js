@@ -36,13 +36,14 @@ const NAMES = [
 
 const ROLES = ['PG', 'SG', 'SF', 'PF', 'C'];
 
-export function roster(team, rnd) {
-  return ROLES.map((role, i) => {
+export function roster(team, rnd, count = 5) {
+  return Array.from({ length: count }, (_, i) => {
+    const role = ROLES[i % ROLES.length];
     const tall = role === 'C' || role === 'PF';
     const r = (base) => Math.max(48, Math.min(96, Math.round(team.q + base + (rnd() - 0.5) * 12)));
     return {
       name: NAMES[Math.floor(rnd() * NAMES.length)],
-      num: [1, 3, 7, 11, 24][i],
+      num: [1, 3, 7, 11, 24, 0, 5][i] ?? i + 10,
       role,
       height: tall ? 2.06 + rnd() * 0.08 : 1.88 + rnd() * 0.1,
       speed: r(role === 'PG' || role === 'SG' ? 6 : -2),

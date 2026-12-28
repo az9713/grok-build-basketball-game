@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "vite --open --port 5280",
+    "phone": "npm run build && vite preview --host --port 5280 --strictPort",
     "build": "vite build --base=./ && node scripts/copy-docs.mjs",
-    "test": "node --test tests/ball.test.mjs tests/rules.test.mjs tests/game.test.mjs",
+    "test": "node --test tests/ball.test.mjs tests/rules.test.mjs tests/game.test.mjs tests/human.test.mjs",
     "matches": "node tests/batch.mjs 4"
   },
   "dependencies": {

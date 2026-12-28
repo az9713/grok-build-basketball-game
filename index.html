@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="color-scheme" content="dark">
   <title>Night Court</title>
   <link rel="icon" href="data:,">
@@ -30,6 +32,7 @@
     #ban small { display: block; font-size: .34em; font-weight: 600; }
     #cap { bottom: 118px; left: 0; right: 0; text-align: center; text-shadow: 0 1px 6px #000; }
     #fps { top: 4px; right: 8px; font-size: 11px; color: #94a3b8; }
+    #rep { top: 18px; right: 200px; font-weight: 900; background: #b91c1c; padding: 5px 12px; display: none; }
     #radar { top: 18px; right: 18px; width: 168px; height: 90px; background: #101826cc; border: 1px solid #334155; }
     #radarlab { top: 110px; right: 18px; width: 168px; text-align: center; font-size: 11px; color: #cbd5e1; }
     #menu { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; background: linear-gradient(90deg, #07090ff2 0, #07090fcc 48%, #07090f33 82%); overflow: auto; }
@@ -46,6 +49,39 @@
     td, th { padding: 4px 10px 4px 0; text-align: left; border-bottom: 1px solid #1e293b; }
     th { color: #94a3b8; }
     #load { color: #3dcaa6; min-height: 22px; margin-top: 10px; }
+    .phone { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    .phone canvas#c { height: 100dvh; }
+    .phone #menu { touch-action: pan-y; }
+    #pad { position: fixed; inset: 0; z-index: 3; touch-action: none; pointer-events: auto; }
+    #pad button { position: absolute; margin: 0; padding: 0; border-radius: 50%; background: #0f172aa8; border: 2px solid #e2e8f066; color: #fff; font-size: 14px; touch-action: none; }
+    #pad button.dn { background: #f0a04b; color: #111; }
+    #bp { width: 84px; height: 84px; right: calc(18px + env(safe-area-inset-right)); bottom: 20px; }
+    #bs { width: 74px; height: 74px; right: calc(112px + env(safe-area-inset-right)); bottom: 14px; }
+    #bt { width: 74px; height: 74px; right: calc(30px + env(safe-area-inset-right)); bottom: 114px; }
+    #pad #bz, #pad #bc { width: 46px; height: 46px; top: 10px; font-size: 12px; }
+    #bz { right: calc(12px + env(safe-area-inset-right)); }
+    #bc { right: calc(66px + env(safe-area-inset-right)); }
+    .phone #rep { top: 12px; right: calc(124px + env(safe-area-inset-right)); }
+    #stk { position: absolute; display: none; width: 116px; height: 116px; margin: -58px; border-radius: 50%; border: 2px solid #e2e8f066; background: #0f172a55; pointer-events: none; }
+    #stk.run { border-color: #f0a04b; }
+    #stk i { position: absolute; left: 35px; top: 35px; width: 46px; height: 46px; border-radius: 50%; background: #e2e8f0aa; }
+    .ping { position: absolute; width: 56px; height: 56px; margin: -28px; border-radius: 50%; border: 3px solid #e2e8f055; pointer-events: none; }
+    .ping.hit { border-color: #f0a04b; }
+    .phone #bug { top: 10px; left: calc(10px + env(safe-area-inset-left)); font-size: 13px; }
+    .phone #bug div { padding: 4px 8px; }
+    .phone #bug .s, .phone #bug .k, .phone #bug .shot { min-width: 50px; }
+    .phone #me { top: 46px; bottom: auto; left: calc(10px + env(safe-area-inset-left)); min-width: 130px; max-width: 46vw; padding: 4px 9px; }
+    .phone #me b { font-size: 13px; }
+    .phone #me .bar { margin-top: 3px; height: 4px; }
+    .phone #radar { top: auto; right: auto; left: 50%; bottom: 8px; transform: translateX(-50%); width: 138px; height: 72px; }
+    .phone #radarlab, .phone #help, .phone #fps { display: none; }
+    .phone #cap { bottom: 128px; font-size: 14px; }
+    .phone #pow { position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: 200px; width: 168px; margin: 0; }
+    .inmenu #pad, .phone.inmenu #radar { opacity: 0; pointer-events: none; }
+    #turn { display: none; }
+    @media (orientation: portrait) {
+      .phone #turn { display: grid; place-items: center; position: fixed; inset: 0; z-index: 7; background: #05070f; font-size: 20px; font-weight: 700; text-align: center; padding: 30px; }
+    }
   </style>
 </head>
 <body>
@@ -64,8 +100,10 @@
     <div class="ui" id="cap"></div>
     <canvas class="ui" id="radar" width="168" height="90"></canvas>
     <div class="ui" id="radarlab">Court map · gold is the ball</div>
-  <div class="ui" id="fps"></div>
+    <div class="ui" id="fps"></div>
+    <div class="ui" id="rep">REPLAY</div>
   </div>
+  <div id="turn">Turn your phone sideways to play</div>
   <div id="menu"><div id="mb"><h1>NIGHT <em>COURT</em></h1><p id="load">Loading the arena...</p></div></div>
   <script type="module" src="/src/main.js"></script>
 </body>

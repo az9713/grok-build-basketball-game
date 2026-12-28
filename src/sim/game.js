@@ -19,17 +19,21 @@ export class Game {
     human = 0,
     quarterSec = QUARTER_REAL,
     difficulty = 1,
+    autoSwitch = true,
   } = {}) {
     this.rnd = rng(seed);
     this.seed = seed;
     this.human = human;
     this.difficulty = difficulty;
+    this.autoSwitch = autoSwitch;
     this.quarterSec = quarterSec;
+    this.subs = [3, 3];
     this.rate = GAME_QUARTER / quarterSec;
     this.teams = teams.map((club, t) => ({
       club,
       t,
-      players: roster(club, this.rnd).map((a, i) => this.makePlayer(a, t, i)),
+      players: roster(club, this.rnd, 5).map((a, i) => this.makePlayer(a, t, i)),
+      bench: roster(club, this.rnd, 2).map((a, i) => this.makePlayer(a, t, 5 + i)),
     }));
     this.all = [...this.teams[0].players, ...this.teams[1].players];
     this.score = [0, 0];
@@ -46,7 +50,7 @@ export class Game {
     this.lastTouch = null;
     this.possession = 0;
     this.attack = [1, -1];
-    this.ctrl = this.teams[Math.max(0, human)].players[0];
+    this.ctrl = human >= 0 ? this.teams[human].players[0] : null;
     this.events = [];
     this.stats = [0, 1].map(() => ({
       fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0,
@@ -119,6 +123,7 @@ export class Game {
       });
     }
     if (this.human >= 0) this.ctrl = this.teams[this.human].players[0];
+    else this.ctrl = null;
   }
 
   step(input = {}) {
@@ -180,9 +185,11 @@ export class Game {
     if (this.state !== 'play') return;
 
     if (this.owner === c) {
-      if (i.release.pass != null) this.passBall(c, i.mx, i.mz, i.to);
+      if (i.release.pass != null) this.passBall(c, i.mx, i.mz, i.to, i.release.pass);
       else if (i.release.shoot != null) this.releaseShot(c, i.release.shoot, false);
       else if (i.press.gather && this.dribbling) this.gather(c);
+    } else if (i.to && i.to.t === this.human) {
+      this.ctrl = i.to;
     } else if (i.press.switch || i.press.pass) {
       this.ctrl = AI.bestSwitch(this, this.human, c) || c;
     } else if (i.press.steal) {
@@ -194,6 +201,31 @@ export class Game {
     if (this.owner && this.owner.t === this.human && this.owner !== this.ctrl && !this.shot) {
       this.ctrl = this.owner;
     }
+    if (this.autoSwitch && this.human >= 0 && this.owner && this.owner.t !== this.human && !i.to) {
+      const near = AI.bestSwitch(this, this.human, null);
+      if (near && dist(near, this.owner) + 1.4 < dist(this.ctrl, this.owner)) this.ctrl = near;
+    }
+  }
+
+  subTired(team = this.human) {
+    if (team < 0 || this.subs[team] <= 0) return null;
+    const side = this.teams[team];
+    if (!side.bench.length) return null;
+    let tired = side.players[0];
+    for (const p of side.players) if (p.sta < tired.sta) tired = p;
+    const incoming = side.bench.shift();
+    incoming.x = tired.x;
+    incoming.z = tired.z;
+    incoming.i = tired.i;
+    incoming.sta = 1;
+    side.bench.push(tired);
+    side.players[tired.i] = incoming;
+    this.all = [...this.teams[0].players, ...this.teams[1].players];
+    if (this.owner === tired) this.giveBall(incoming, this.dribbling);
+    if (this.ctrl === tired) this.ctrl = incoming;
+    this.subs[team] -= 1;
+    this.ev('sub', { out: tired, in: incoming, t: team });
+    return incoming;
   }
 
   jump(p) {
@@ -248,7 +280,7 @@ export class Game {
       if (this.human === taker.t && input.release?.pass != null) {
         this.giveBall(taker, false);
         this.state = 'play';
-        const mate = AI.bestPass(this, taker);
+        const mate = input.to && input.to.t === taker.t ? input.to : AI.bestPass(this, taker);
         this.passBall(taker, mate ? mate.x - taker.x : input.mx, mate ? mate.z - taker.z : input.mz, mate);
         return;
       }
@@ -397,9 +429,9 @@ export class Game {
     this.ball.vy = -2.2;
   }
 
-  passBall(p, mx, mz, to) {
+  passBall(p, mx, mz, to, held = 0) {
     if (this.owner !== p) return;
-    const mate = to && to.t === p.t ? to : AI.pickMate(this, p, mx, mz);
+    const mate = to && to.t === p.t ? to : AI.pickMate(this, p, mx, mz, held);
     const target = mate || {
       x: p.x + (mx || Math.cos(p.h)) * 6,
       z: p.z + (mz || Math.sin(p.h)) * 6,
@@ -423,7 +455,7 @@ export class Game {
     const three = !free && isThree(p.x, p.z, this.attack[p.t]);
     const power = clamp(held / 0.7, 0.25, 1);
     const distHoop = dist(p, hoop);
-    const hang = clamp(0.72 + distHoop * 0.045, 0.7, 1.35);
+    const hang = clamp(0.72 + distHoop * 0.045, 0.7, 1.35) * (1.28 - 0.42 * power);
     const contest = AI.contestLevel(this, p);
     const skill = free ? 0.78 : three ? p.a.three : p.a.shot;
     const err = (0.028 + (100 - skill) * 0.0016 + contest * 0.07 + (1 - power) * 0.025)

@@ -24,14 +24,28 @@ npm test
 npm run matches
 ```
 
-## Play
+```
+npm run phone
+```
 
-1. Choose clubs and difficulty, then **Tip off**.
-2. Move with **W A S D** or the arrow keys. Hold **Shift** to sprint.
-3. **Space** or **J** passes toward a teammate.
-4. Hold **K** and release to shoot. The ball follows an arc and can hit rim or backboard.
-5. **L** gathers the dribble. Move after a gather and it is a travel.
-6. **E** steals. **F** jumps. **Q** switches player.
-7. **Esc** pauses. **M** mutes.
+`npm run phone` builds the game and serves it on the local network. Open the printed address on a phone on the same Wi-Fi.
+
+## First match
+
+1. Choose **You play: Home**, **Rookie**, **Automatic** switch, then **Tip off**.
+2. Find the orange ring and the arrow above your player. The card shows the name and stamina.
+3. Home attacks the right basket in the first half.
+4. If the ball is yours, hold a direction and press **Space** to pass. A longer hold looks farther down that line.
+5. Move with **W A S D**. Hold **Shift** to sprint.
+6. Near the basket, hold **K** and release to shoot.
+7. On defense, the game can switch you to a closer player. **Q** switches yourself. **E** steals. **F** jumps.
+8. **C** changes camera. **R** replays when play is stopped. **Esc** pauses. The pause menu shows the box score and can substitute the most tired player.
+9. **M** mutes sound. **V** mutes commentary.
+
+## Play on a phone
+
+1. Open the play link and turn the phone sideways.
+2. On an iPhone, use Share and **Add to Home Screen**, then start from that icon to hide the Safari bars.
+3. Left thumb moves. Buttons change with possession. Tap a teammate to pass or switch. **View** changes camera. **II** pauses.
 
 Home attacks the right basket in the first half. A made shot is 2 or 3 depending on the line. Fouls can send a player to the free-throw line.

@@ -156,10 +156,11 @@ export function bestPass(game, p) {
   return best;
 }
 
-export function pickMate(game, p, mx, mz) {
+export function pickMate(game, p, mx, mz, held = 0) {
   const mag = hyp(mx || 0, mz || 0);
   const hx = mag > 0.15 ? mx / mag : Math.cos(p.h);
   const hz = mag > 0.15 ? mz / mag : Math.sin(p.h);
+  const reach = 0.08 - Math.min(0.06, (held || 0) * 0.08);
   let best = null;
   let bestV = -9;
   for (const q of game.teams[p.t].players) {
@@ -168,7 +169,7 @@ export function pickMate(game, p, mx, mz) {
     const dz = q.z - p.z;
     const d = hyp(dx, dz) || 1;
     const align = (dx / d) * hx + (dz / d) * hz;
-    const v = align * 2.2 - d * 0.03 + nearestOpp(game, q) * 0.08;
+    const v = align * 2.2 - d * reach + nearestOpp(game, q) * 0.08;
     if (v > bestV) {
       bestV = v;
       best = q;

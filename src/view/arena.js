@@ -4,7 +4,7 @@ import {
   HOOP_R, HOOP_Y, KEY_W, THREE_CORNER, THREE_R, boardX, hoopX,
 } from '../sim/court.js';
 
-export function buildArena(scene) {
+export function buildArena(scene, lite = false) {
   scene.background = new THREE.Color(0x07090f);
   scene.fog = new THREE.Fog(0x0b1220, 28, 70);
 
@@ -12,7 +12,7 @@ export function buildArena(scene) {
   const key = new THREE.DirectionalLight(0xfff1d6, 1.35);
   key.position.set(-8, 18, 10);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(lite ? 512 : 1024, lite ? 512 : 1024);
   key.shadow.camera.left = -22;
   key.shadow.camera.right = 22;
   key.shadow.camera.top = 16;
@@ -29,7 +29,7 @@ export function buildArena(scene) {
 
   addHoop(scene, 1);
   addHoop(scene, -1);
-  addStands(scene);
+  addStands(scene, lite);
   addLights(scene);
   return { floor };
 }
@@ -116,29 +116,30 @@ function addHoop(scene, dir) {
   scene.add(pole, board, rim, net);
 }
 
-function addStands(scene) {
+function addStands(scene, lite = false) {
   const mat = new THREE.MeshLambertMaterial({ color: 0x1b2433 });
   for (const z of [-HALF_W - 3.2, HALF_W + 3.2]) {
     const s = new THREE.Mesh(new THREE.BoxGeometry(COURT_L + 6, 3.2, 3.4), mat);
     s.position.set(0, 1.6, z);
     scene.add(s);
   }
+  const n = lite ? 84 : 280;
   const bodies = new THREE.InstancedMesh(
     new THREE.CapsuleGeometry(0.16, 0.42, 3, 6),
     new THREE.MeshLambertMaterial({ color: 0xffffff }),
-    280,
+    n,
   );
   const heads = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.13, 8, 6),
     new THREE.MeshLambertMaterial({ color: 0xc4a484 }),
-    280,
+    n,
   );
   const m = new THREE.Matrix4();
   const color = new THREE.Color();
-  for (let i = 0; i < 280; i++) {
-    const side = i < 140 ? -1 : 1;
+  for (let i = 0; i < n; i++) {
+    const side = i < n / 2 ? -1 : 1;
     const x = ((i % 28) - 13.5) * 1.05;
-    const row = Math.floor((i % 140) / 28);
+    const row = Math.floor((i % (n / 2)) / 28);
     const y = 2.15 + row * 0.35;
     const z = side * (HALF_W + 2.2 + row * 0.4);
     m.makeTranslation(x, y, z);

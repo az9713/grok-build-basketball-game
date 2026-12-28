@@ -1,6 +1,9 @@
 let ac;
 let out;
-export const opt = { sound: true };
+let bed;
+let bedG;
+let lastSay = 0;
+export const opt = { sound: true, voice: true };
 
 export function init() {
   if (ac) return ac.resume();
@@ -8,11 +11,52 @@ export function init() {
   out = ac.createGain();
   out.gain.value = 0.7;
   out.connect(ac.destination);
+  const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  bed = ac.createBufferSource();
+  bed.buffer = buf;
+  bed.loop = true;
+  const filter = ac.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 520;
+  bedG = ac.createGain();
+  bedG.gain.value = 0.04;
+  bed.connect(filter).connect(bedG).connect(out);
+  bed.start();
+}
+
+export function sleep(v) {
+  if (!ac) return;
+  if (v) ac.suspend();
+  else ac.resume();
 }
 
 export function mute(v) {
   opt.sound = !v;
   if (out) out.gain.value = v ? 0 : 0.7;
+}
+
+export function muteVoice(v) {
+  opt.voice = !v;
+  if (v && window.speechSynthesis) speechSynthesis.cancel();
+}
+
+export function crowd(x) {
+  if (!ac || !bedG) return;
+  bedG.gain.setTargetAtTime(0.03 + Math.max(0, x) * 0.16, ac.currentTime, 0.3);
+}
+
+export function say(text, pri = 0) {
+  if (!opt.voice || !opt.sound || !window.speechSynthesis) return;
+  const now = performance.now();
+  if (!pri && (speechSynthesis.speaking || now - lastSay < 2800)) return;
+  if (pri) speechSynthesis.cancel();
+  lastSay = now;
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.08;
+  u.volume = 0.85;
+  speechSynthesis.speak(u);
 }
 
 function env(g, a, p, d) {
